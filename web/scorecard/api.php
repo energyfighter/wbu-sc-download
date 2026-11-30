@@ -490,10 +490,16 @@ function invoicePdf($t, $o, $inv) {
     $y -= 12;
     $c .= "q 165 0 0 75 $L " . ($y - 75) . " cm /Im2 Do Q\n"; $y -= 75 + 20;
     $txt($L, $y, $offen ? 'Bitte überweisen Sie den Betrag auf folgendes Konto:' : 'Zahlung erfolgt am ' . date('d.m.Y', strtotime(($t['date'] ?: date('Y-m-d')) . ' 12:00')) . ' auf folgendes Konto:'); $y -= 23;
+    $bk = $inv['bank'] ?? null; $own = !$bk || preg_replace('/\s+/', '', strtoupper($bk['iban'] ?? '')) === 'DE18100101780614861707';
+    if ($own) {
     $txt($L, $y, 'Torsten Knille'); $y -= 25;
     foreach (['IBAN:  DE18 1001 0178 0614 8617 07', 'BIC: REVODEB2'] as $b) { $c .= "0 0 0 rg " . ($L + 4) . ' ' . ($y + 2.5) . " 3 3 re f\n"; $txt($L + 14, $y, $b, 'Helvetica', 10.5); $y -= 23; }
     $txt($L, $y, 'Revolut Bank UAB, Zweigniederlassung Deutschland', 'Helvetica-Bold', 10.5); $y -= 13;
     $txt($L, $y, 'FORA Linden Palais, Unter den Linden 40, 10117, Berlin, Germany', 'Helvetica-Bold', 10.5);
+    } else {
+    $txt($L, $y, $bk['inhaber'] ?: '–'); $y -= 25;
+    foreach (array_filter(['IBAN:  ' . trim(chunk_split(preg_replace('/\s+/', '', $bk['iban']), 4, ' ')), $bk['bic'] ? 'BIC: ' . $bk['bic'] : '']) as $b) { $c .= "0 0 0 rg " . ($L + 4) . ' ' . ($y + 2.5) . " 3 3 re f\n"; $txt($L + 14, $y, $b, 'Helvetica', 10.5); $y -= 23; }
+    }
     if ($offen && !empty($inv['ref'])) { $y -= 26; $txt($L, $y, 'Verwendungszweck: ' . $inv['ref'], 'Helvetica-Bold', 11); }
     $newPage();
     // PDF zusammensetzen
@@ -894,6 +900,24 @@ function rightMail($email, $x, $g) {
     $host = preg_replace('/^www\./', '', preg_replace('/[^a-z0-9.\-]/i', '', $_SERVER['HTTP_HOST'] ?? '')) ?: 'wbu-boxing.com';
     $hdr = "From: World Boxing Union <noreply@$host>\r\nReply-To: info@wbu-boxing.com\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
     @mail($email, '=?UTF-8?B?' . base64_encode($T[$lang][0]) . '?=', $T[$lang][1], $hdr);
+}
+/** Rechnung einer Turnier-Anmeldung (gleiche Nummer vor und nach der Zahlung) */
+function orderInvItems($t, $o) {
+    $items = [];
+    foreach ($t['regs'] as $x) if (($x['oid'] ?? '') === $o['id'] && empty($x['storno']))
+        $items[] = ['text' => 'Startgeld ' . trim(explode(' – ', $t['name'])[0]) . ': ' . $x['vorname'] . ' ' . $x['name'] . ' (Kat. ' . $x['nr'] . ')', 'fee' => (float)$x['fee']];
+    return $items;
+}
+function wbuMailPdf($to, $subject, $body, $pdf, $fn) {
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
+    $host = preg_replace('/^www\./', '', preg_replace('/[^a-z0-9.\-]/i', '', $_SERVER['HTTP_HOST'] ?? '')) ?: 'wbu-boxing.com';
+    global $CFG; $rt = (is_array($CFG) && !empty($CFG['reply_to'])) ? $CFG['reply_to'] : 'dm@wbu-boxing.com';
+    $body .= "\n\nFragen? Einfach auf diese E-Mail antworten oder an $rt schreiben.\n\nWorld Boxing Union";
+    $bnd = 'wbu' . bin2hex(random_bytes(8));
+    $hdr = "From: WBU Turniere <noreply@$host>\r\nReply-To: $rt\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"$bnd\"";
+    $msg = "--$bnd\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($body)) . "\r\n"
+         . "--$bnd\r\nContent-Type: application/pdf; name=\"$fn\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"$fn\"\r\n\r\n" . chunk_split(base64_encode($pdf)) . "\r\n--$bnd--";
+    return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $msg, $hdr);
 }
 function wbuMail($to, $subject, $body) {
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
@@ -2319,6 +2343,7 @@ case 't_invoice':   // Rechnung herunterladen: Verein (eigene, bezahlte Bestellu
         if (!$own && !tKeyOk($t, $in2['key'] ?? '')) fail('Nicht berechtigt', 403);
         if (ostat($o) !== 'paid') fail('Die Rechnung gibt es, sobald die Zahlung eingegangen ist.');
         if (time() < invoiceFrom($t)) fail('Die Rechnung wird am ' . date('d.m.Y', invoiceFrom($t)) . ' erstellt (Tag nach der Veranstaltung).');
+        if (!empty($o['inv']['pre'])) { $o['inv']['items'] = orderInvItems($t, $o); $o['inv']['date'] = invoiceFrom($t); $o['inv']['paid'] = ((int)($o['paid'] ?? 0) > 1e9 ? (int)$o['paid'] : time()); unset($o['inv']['pre']); }
         if (empty($o['inv'])) {
             $ts = invoiceFrom($t);
             $items = [];
@@ -2356,10 +2381,17 @@ case 't_cartdel':   // Verein: Sportler aus dem Warenkorb nehmen
         if (orderTotal($t, $o['id']) <= 0) fail('Die Anmeldung ist leer');
         $o['closed'] = time(); $o['total'] = orderTotal($t, $o['id']);
         $names = []; foreach ($t['regs'] as $x) if (($x['oid'] ?? '') === $o['id'] && empty($x['storno'])) $names[] = "- {$x['vorname']} {$x['name']} (Kategorie {$x['nr']}): " . euro($x['fee']);
-        wbuMail($o['club'], "Deine Anmeldung {$o['code']} – bitte jetzt überweisen – {$t['name']}",
+        // Rechnung gleich mitschicken (an den Verein, sonst an die Person, die angemeldet hat)
+        $cl = json_decode((string)@file_get_contents(clubsFile()), true) ?: []; $acc = $cl[$o['club']] ?? [];
+        $t['invSeq'] = (int)($t['invSeq'] ?? 0) + 1;
+        $o['inv'] = ['no' => invPrefix($t) . '-' . sprintf('%04d', $t['invSeq']), 'date' => time(), 'items' => orderInvItems($t, $o), 'name' => $acc['trainer'] ?? '', 'pre' => 1];
+        $GLOBALS['INV_LANG'] = in_array($acc['lang'] ?? '', ['en', 'es', 'fr', 'ru'], true) ? $acc['lang'] : 'de';
+        $pdf = invoicePdf($t, $o, $o['inv'] + ['open' => 1, 'ref' => $o['code'], 'bank' => ['inhaber' => $t['inhaber'] ?? '', 'iban' => $t['iban'] ?? '', 'bic' => $t['bic'] ?? '']]);
+        wbuMailPdf($o['club'], "Deine Anmeldung {$o['code']} – bitte jetzt überweisen – {$t['name']}",
             "Hallo,\n\nvielen Dank für deine Anmeldung zu {$t['name']}:\n\n" . implode("\n", $names) . "\n\nBitte überweise jetzt genau diesen Betrag:\n\n" .
             bankText($t, $o, $o['total']) . "\n\nBitte nur den Code {$o['code']} als Verwendungszweck angeben. Deine Sportler stehen schon in der Teilnehmerliste. " .
-            "Wer bis zum Anmeldeschluss nicht vollständig bezahlt hat, bekommt noch eine Erinnerung mit kurzer Nachfrist – danach werden die Sportler entfernt.");
+            "Wer bis zum Anmeldeschluss nicht vollständig bezahlt hat, bekommt noch eine Erinnerung mit kurzer Nachfrist – danach werden die Sportler entfernt." .
+            "\n\nDie Rechnung {$o['inv']['no']} findest du zusätzlich als PDF im Anhang.", $pdf, "WBU-Rechnung-{$o['inv']['no']}.pdf");
         return ['order' => orderView($t, $o)];
     }, true);
     out(['ok' => true] + $r);
