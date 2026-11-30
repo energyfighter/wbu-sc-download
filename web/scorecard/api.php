@@ -443,11 +443,11 @@ function euroR($v) { $v = round((float)$v, 2); return abs($v - round($v)) < 0.00
 /** Rechnung im Stil der WBU-Musterrechnung (Kopfbild, Stempel mit Unterschrift, § 19 UStG) */
 /** Rechnung in der Sprache der Seite (DE/EN/ES/FR; Russisch auf Englisch, weil die PDF-Grundschrift kein Kyrillisch kennt) */
 function invTr($s) {
-    static $M = ['en' => ['Rechnungsnummer: ' => 'Invoice number: ', 'Rechnung:' => 'Invoice:', 'Rechnung' => 'Invoice', 'Kunde:' => 'Customer:', 'Datum:  ' => 'Date:  ', 'Menge     -' => 'Qty     -', 'Beschreibung' => 'Description', '-  Einzelpreis' => '-  Unit price', '-   Gesamt' => '-   Total', 'Summe:' => 'Total:',
+    static $M = ['en' => ['Ohne Mehrwertsteuer (§ 19 UStG).' => 'No VAT (§ 19 UStG).', 'Bitte überweisen Sie den Betrag auf folgendes Konto:' => 'Please transfer the amount to the following account:', 'Verwendungszweck: ' => 'Payment reference: ', 'Rechnungsnummer: ' => 'Invoice number: ', 'Rechnung:' => 'Invoice:', 'Rechnung' => 'Invoice', 'Kunde:' => 'Customer:', 'Datum:  ' => 'Date:  ', 'Menge     -' => 'Qty     -', 'Beschreibung' => 'Description', '-  Einzelpreis' => '-  Unit price', '-   Gesamt' => '-   Total', 'Summe:' => 'Total:',
             'Ohne Mehrwertsteuer (§ 19 UStG). Der Rechnungsbetrag ist bereits vollständig bezahlt – vielen Dank!' => 'No VAT (§ 19 UStG). The invoice amount has already been paid in full – thank you!', 'Zahlung erfolgt am ' => 'Payment made on ', ' auf folgendes Konto:' => ' to the following account:', 'Startgeld ' => 'Entry fee ', '(Kat. ' => '(Cat. '],
-        'es' => ['Rechnungsnummer: ' => 'N.º de factura: ', 'Rechnung:' => 'Factura:', 'Rechnung' => 'Factura', 'Kunde:' => 'Cliente:', 'Datum:  ' => 'Fecha:  ', 'Menge     -' => 'Cant.     -', 'Beschreibung' => 'Descripción', '-  Einzelpreis' => '-  Precio unit.', '-   Gesamt' => '-   Total', 'Summe:' => 'Total:',
+        'es' => ['Ohne Mehrwertsteuer (§ 19 UStG).' => 'Sin IVA (§ 19 UStG).', 'Bitte überweisen Sie den Betrag auf folgendes Konto:' => 'Transfiera el importe a la siguiente cuenta:', 'Verwendungszweck: ' => 'Concepto: ', 'Rechnungsnummer: ' => 'N.º de factura: ', 'Rechnung:' => 'Factura:', 'Rechnung' => 'Factura', 'Kunde:' => 'Cliente:', 'Datum:  ' => 'Fecha:  ', 'Menge     -' => 'Cant.     -', 'Beschreibung' => 'Descripción', '-  Einzelpreis' => '-  Precio unit.', '-   Gesamt' => '-   Total', 'Summe:' => 'Total:',
             'Ohne Mehrwertsteuer (§ 19 UStG). Der Rechnungsbetrag ist bereits vollständig bezahlt – vielen Dank!' => 'Sin IVA (§ 19 UStG). El importe ya está pagado en su totalidad – ¡gracias!', 'Zahlung erfolgt am ' => 'Pago realizado el ', ' auf folgendes Konto:' => ' a la siguiente cuenta:', 'Startgeld ' => 'Cuota ', '(Kat. ' => '(Cat. '],
-        'fr' => ['Rechnungsnummer: ' => 'N° de facture : ', 'Rechnung:' => 'Facture :', 'Rechnung' => 'Facture', 'Kunde:' => 'Client :', 'Datum:  ' => 'Date :  ', 'Menge     -' => 'Qté     -', 'Beschreibung' => 'Description', '-  Einzelpreis' => '-  Prix unit.', '-   Gesamt' => '-   Total', 'Summe:' => 'Total :',
+        'fr' => ['Ohne Mehrwertsteuer (§ 19 UStG).' => 'Sans TVA (§ 19 UStG).', 'Bitte überweisen Sie den Betrag auf folgendes Konto:' => 'Veuillez virer le montant sur le compte suivant :', 'Verwendungszweck: ' => 'Référence : ', 'Rechnungsnummer: ' => 'N° de facture : ', 'Rechnung:' => 'Facture :', 'Rechnung' => 'Facture', 'Kunde:' => 'Client :', 'Datum:  ' => 'Date :  ', 'Menge     -' => 'Qté     -', 'Beschreibung' => 'Description', '-  Einzelpreis' => '-  Prix unit.', '-   Gesamt' => '-   Total', 'Summe:' => 'Total :',
             'Ohne Mehrwertsteuer (§ 19 UStG). Der Rechnungsbetrag ist bereits vollständig bezahlt – vielen Dank!' => 'Sans TVA (§ 19 UStG). Le montant de la facture est déjà entièrement payé – merci !', 'Zahlung erfolgt am ' => 'Paiement effectué le ', ' auf folgendes Konto:' => ' sur le compte suivant :', 'Startgeld ' => 'Frais d\'inscription ', '(Kat. ' => '(Cat. ']];
     $l = $GLOBALS['INV_LANG'] ?? 'de'; if ($l === 'ru') $l = 'en';
     if (!isset($M[$l])) return $s;
@@ -471,7 +471,7 @@ function invoicePdf($t, $o, $inv) {
     $y -= 15; $txt($L, $y, 'Rechnung:'); $line($L, $y - 1.5, $L + pdfW(invTr('Rechnung'), 'Helvetica', 11), $y - 1.5, 0.5); $rtxt($R + 4, $y, 'Rechnungsnummer: ' . $inv['no']);
     $y -= 15; $txt($L, $y, 'Kunde:'); $rtxt($R + 4, $y, 'Datum:  ' . date('d.m.Y', $inv['date']));
     $y -= 25;
-    foreach (array_filter([$o['verein'] ?? '', $inv['name'] ?? '', $o['club'] ?? '']) as $k) { $txt($L, $y, $k); $y -= 14; }
+    foreach (array_filter($inv['addr'] ?? [$o['verein'] ?? '', $inv['name'] ?? '', $o['club'] ?? '']) as $k) { $txt($L, $y, $k); $y -= 14; }
     $y -= 22;
     $txt($L, $y, 'Menge     -'); $txt(178, $y, 'Beschreibung'); $txt(348, $y, '-  Einzelpreis'); $txt(436, $y, '-   Gesamt');
     $y -= 24; $sum = 0;
@@ -485,14 +485,16 @@ function invoicePdf($t, $o, $inv) {
     $rtxt($R + 2, $y + 8, '-----------'); $y -= 18;
     $txt(348, $y, 'Summe:'); $rtxt($R, $y, euroR($sum)); $y -= 70;
     if ($y < 300) { $newPage(); $y = $PH - 90; }
-    $txt($L, $y, 'Ohne Mehrwertsteuer (§ 19 UStG). Der Rechnungsbetrag ist bereits vollständig bezahlt – vielen Dank!', 'Helvetica-Bold', 10.5);
+    $offen = !empty($inv['open']);
+    $txt($L, $y, $offen ? 'Ohne Mehrwertsteuer (§ 19 UStG).' : 'Ohne Mehrwertsteuer (§ 19 UStG). Der Rechnungsbetrag ist bereits vollständig bezahlt – vielen Dank!', 'Helvetica-Bold', 10.5);
     $y -= 12;
     $c .= "q 159 0 0 63 $L " . ($y - 63) . " cm /Im2 Do Q\n"; $y -= 63 + 20;
-    $txt($L, $y, 'Zahlung erfolgt am ' . date('d.m.Y', strtotime(($t['date'] ?: date('Y-m-d')) . ' 12:00')) . ' auf folgendes Konto:'); $y -= 23;
+    $txt($L, $y, $offen ? 'Bitte überweisen Sie den Betrag auf folgendes Konto:' : 'Zahlung erfolgt am ' . date('d.m.Y', strtotime(($t['date'] ?: date('Y-m-d')) . ' 12:00')) . ' auf folgendes Konto:'); $y -= 23;
     $txt($L, $y, 'Torsten Knille'); $y -= 25;
     foreach (['IBAN:  DE18 1001 0178 0614 8617 07', 'BIC: REVODEB2'] as $b) { $c .= "0 0 0 rg " . ($L + 4) . ' ' . ($y + 2.5) . " 3 3 re f\n"; $txt($L + 14, $y, $b, 'Helvetica', 10.5); $y -= 23; }
     $txt($L, $y, 'Revolut Bank UAB, Zweigniederlassung Deutschland', 'Helvetica-Bold', 10.5); $y -= 13;
     $txt($L, $y, 'FORA Linden Palais, Unter den Linden 40, 10117, Berlin, Germany', 'Helvetica-Bold', 10.5);
+    if ($offen && !empty($inv['ref'])) { $y -= 26; $txt($L, $y, 'Verwendungszweck: ' . $inv['ref'], 'Helvetica-Bold', 11); }
     $newPage();
     // PDF zusammensetzen
     $img = function ($b64) { $d = base64_decode($b64); $s = getimagesizefromstring($d); return [$d, $s[0], $s[1], ($s['channels'] ?? 3) === 1 ? 'DeviceGray' : 'DeviceRGB']; };
@@ -822,6 +824,25 @@ const AUS_PRICE = ['off' => '99 €', 'boxen' => '299 €', 'k1' => '299 €'];
 const AUS_BANK = "Kontoinhaber: Torsten Knille\nIBAN: DE18 1001 0178 0614 8617 07\nBIC: REVODEB2\nRevolut Bank UAB, Zweigniederlassung Deutschland";
 const AUS_PKG = '248 €';
 const AUS_REL = ['Ehemaliger / aktueller Trainer', 'Verein oder Verband', 'Andere Person'];
+/** Rechnung für eine Kursanmeldung: fortlaufende Nummer WBU-AUS<JJ>-<NNN>, Kurs(e) mit Preis, Daten des Teilnehmers */
+function ausInvoice($d, $k, $lang) {
+    $f = ausDir() . '/rechnr.txt'; $fh = fopen($f, 'c+'); flock($fh, LOCK_EX);
+    $j = json_decode((string)stream_get_contents($fh), true) ?: []; $yy = date('y'); $n = (int)($j[$yy] ?? 0) + 1; $j[$yy] = $n;
+    ftruncate($fh, 0); rewind($fh); fwrite($fh, json_encode($j)); flock($fh, LOCK_UN); fclose($fh);
+    $no = "WBU-AUS$yy-" . str_pad((string)$n, 3, '0', STR_PAD_LEFT);
+    $il = $lang === 'ru' ? 'en' : $lang;
+    $N = ['off' => ['de' => 'Lizenz Offizielle (Online-Kurs)', 'en' => 'Officials Licence (online course)', 'es' => 'Licencia de oficiales (curso online)', 'fr' => 'Licence officiels (formation en ligne)'],
+          'boxen' => ['de' => 'Diplom A Trainerlizenz Boxen', 'en' => 'Diploma A Coach Licence Boxing', 'es' => 'Diploma A Licencia entrenador Boxeo', 'fr' => 'Diplôme A Licence entraîneur Boxe'],
+          'k1' => ['de' => 'Diplom A Trainerlizenz K1', 'en' => 'Diploma A Coach Licence K1', 'es' => 'Diploma A Licencia entrenador K1', 'fr' => 'Diplôme A Licence entraîneur K1']];
+    $pk = ['de' => ' (Paket)', 'en' => ' (package)', 'es' => ' (paquete)', 'fr' => ' (formule)'][$il];
+    if ($k === 'pk_boxen' || $k === 'pk_k1') { $tk = substr($k, 3); $items = [['text' => $N[$tk][$il] . $pk, 'fee' => 199], ['text' => $N['off'][$il] . $pk, 'fee' => 49]]; }
+    else $items = [['text' => $N[$k][$il], 'fee' => (float)AUS_PRICE[$k]]];
+    $GLOBALS['INV_LANG'] = $lang;
+    $pdf = invoicePdf(['date' => date('Y-m-d')], [], ['no' => $no, 'date' => time(), 'items' => $items, 'open' => 1, 'ref' => "$no {$d['n']}",
+        'addr' => [$d['n'], $d['s'], trim($d['z'] . ' ' . $d['c']), $d['l']]]);
+    $dir = ausDir() . '/rechnungen'; if (!is_dir($dir)) @mkdir($dir, 0755, true); @file_put_contents("$dir/$no.pdf", $pdf);
+    return [$pdf, $no];
+}
 function ausMailApply($email, $d, $k) {
     $lang = in_array($d['lang'] ?? '', AUS_LANGS, true) ? $d['lang'] : 'de'; $li = array_search($lang, AUS_LANGS, true); $name = $d['n'];
     $C = ['off' => ['Ausbildung der Offiziellen', 'Officials course', 'Formación de oficiales', 'Formation des officiels', 'Обучение официальных лиц'],
@@ -832,18 +853,29 @@ function ausMailApply($email, $d, $k) {
     $w = $C[$k][$li]; $zw = 'WBU ' . ['off' => 'OFF', 'boxen' => 'BOX', 'k1' => 'K1', 'pk_boxen' => 'PAKET BOX', 'pk_k1' => 'PAKET K1'][$k] . ' ' . $name;
     $pr = $k === 'pk_boxen' || $k === 'pk_k1' ? AUS_PKG : AUS_PRICE[$k];
     $B = AUS_BANK . "\n" . ['Umsatzsteuerfrei nach § 19 UStG.', 'VAT exempt according to § 19 German VAT Act (UStG).', 'Exento de IVA según el § 19 UStG (Alemania).', 'Exonéré de TVA selon le § 19 UStG (Allemagne).', 'Освобождено от НДС согласно § 19 UStG (Германия).'][$li];
-    $T = ['de' => ["Deine Anmeldung: $w", "Hallo $name,\n\nvielen Dank für deine Anmeldung zur Ausbildung „{$w}“ der World Boxing Union – schön, dass du dabei bist!\n\nDamit wir dich freischalten können, überweise bitte die Kursgebühr:\n\nBetrag: $pr\n$B\nVerwendungszweck: $zw\n\nSobald die Zahlung eingegangen ist und wir deine Angaben geprüft haben, schalten wir den Kurs frei. Du bekommst dann eine E-Mail und kannst sofort mit dem Lernmaterial beginnen. Eine Woche nach der Freischaltung ist die Online-Prüfung möglich.\n\nBei Fragen antworte einfach auf diese E-Mail.\n\nSportliche Grüße\nWorld Boxing Union"],
-          'en' => ["Your registration: $w", "Hello $name,\n\nthank you for registering for the World Boxing Union course “{$w}” – great to have you with us!\n\nTo activate your course, please transfer the course fee:\n\nAmount: $pr\n$B\nReference: $zw\n\nAs soon as the payment has arrived and we have checked your details, we will activate the course. You will receive an e-mail and can start with the study material right away. The online exam is possible one week after activation.\n\nIf you have any questions, simply reply to this e-mail.\n\nBest regards\nWorld Boxing Union"],
-          'es' => ["Tu inscripción: $w", "Hola $name:\n\nmuchas gracias por inscribirte en la formación «{$w}» de la World Boxing Union. ¡Nos alegra contar contigo!\n\nPara activar tu curso, transfiere la tasa del curso:\n\nImporte: $pr\n$B\nConcepto: $zw\n\nEn cuanto recibamos el pago y hayamos comprobado tus datos, activaremos el curso. Recibirás un correo y podrás empezar con el material de inmediato. El examen online es posible una semana después de la activación.\n\nSi tienes preguntas, responde a este correo.\n\nSaludos deportivos\nWorld Boxing Union"],
-          'fr' => ["Ton inscription : $w", "Bonjour $name,\n\nmerci pour ton inscription à la formation « {$w} » de la World Boxing Union – ravi de te compter parmi nous !\n\nPour activer ta formation, merci de virer les frais de formation :\n\nMontant : $pr\n$B\nRéférence : $zw\n\nDès réception du paiement et vérification de tes informations, nous activerons la formation. Tu recevras un e-mail et pourras commencer tout de suite avec les supports de cours. L’examen en ligne est possible une semaine après l’activation.\n\nPour toute question, réponds simplement à cet e-mail.\n\nSportivement\nWorld Boxing Union"],
-          'ru' => ["Ваша заявка: $w", "Здравствуйте, $name!\n\nСпасибо за регистрацию на курс «{$w}» World Boxing Union – рады видеть вас!\n\nЧтобы открыть доступ к курсу, пожалуйста, оплатите взнос:\n\nСумма: $pr\n$B\nНазначение платежа: $zw\n\nКак только оплата поступит и мы проверим ваши данные, курс будет открыт. Вы получите письмо и сразу сможете начать работу с учебными материалами. Онлайн-экзамен возможен через неделю после открытия доступа.\n\nЕсли есть вопросы, просто ответьте на это письмо.\n\nСпортивный привет,\nWorld Boxing Union"]];
+    $T = ['de' => ["Deine Anmeldung: $w", "Hallo $name,\n\nvielen Dank für deine Anmeldung zur Ausbildung „{$w}“ der World Boxing Union – schön, dass du dabei bist!\n\nDamit wir dich freischalten können, überweise bitte die Kursgebühr:\n\nBetrag: $pr\n$B\nVerwendungszweck: $zw\n\nDie Rechnung findest du im Anhang.\n\nSobald die Zahlung eingegangen ist und wir deine Angaben geprüft haben, schalten wir den Kurs frei. Du bekommst dann eine E-Mail und kannst sofort mit dem Lernmaterial beginnen. Eine Woche nach der Freischaltung ist die Online-Prüfung möglich.\n\nBei Fragen antworte einfach auf diese E-Mail.\n\nSportliche Grüße\nWorld Boxing Union"],
+          'en' => ["Your registration: $w", "Hello $name,\n\nthank you for registering for the World Boxing Union course “{$w}” – great to have you with us!\n\nTo activate your course, please transfer the course fee:\n\nAmount: $pr\n$B\nReference: $zw\n\nYou will find the invoice attached.\n\nAs soon as the payment has arrived and we have checked your details, we will activate the course. You will receive an e-mail and can start with the study material right away. The online exam is possible one week after activation.\n\nIf you have any questions, simply reply to this e-mail.\n\nBest regards\nWorld Boxing Union"],
+          'es' => ["Tu inscripción: $w", "Hola $name:\n\nmuchas gracias por inscribirte en la formación «{$w}» de la World Boxing Union. ¡Nos alegra contar contigo!\n\nPara activar tu curso, transfiere la tasa del curso:\n\nImporte: $pr\n$B\nConcepto: $zw\n\nEncontrarás la factura adjunta.\n\nEn cuanto recibamos el pago y hayamos comprobado tus datos, activaremos el curso. Recibirás un correo y podrás empezar con el material de inmediato. El examen online es posible una semana después de la activación.\n\nSi tienes preguntas, responde a este correo.\n\nSaludos deportivos\nWorld Boxing Union"],
+          'fr' => ["Ton inscription : $w", "Bonjour $name,\n\nmerci pour ton inscription à la formation « {$w} » de la World Boxing Union – ravi de te compter parmi nous !\n\nPour activer ta formation, merci de virer les frais de formation :\n\nMontant : $pr\n$B\nRéférence : $zw\n\nTu trouveras la facture en pièce jointe.\n\nDès réception du paiement et vérification de tes informations, nous activerons la formation. Tu recevras un e-mail et pourras commencer tout de suite avec les supports de cours. L’examen en ligne est possible une semaine après l’activation.\n\nPour toute question, réponds simplement à cet e-mail.\n\nSportivement\nWorld Boxing Union"],
+          'ru' => ["Ваша заявка: $w", "Здравствуйте, $name!\n\nСпасибо за регистрацию на курс «{$w}» World Boxing Union – рады видеть вас!\n\nЧтобы открыть доступ к курсу, пожалуйста, оплатите взнос:\n\nСумма: $pr\n$B\nНазначение платежа: $zw\n\nСчёт прилагается к письму (PDF).\n\nКак только оплата поступит и мы проверим ваши данные, курс будет открыт. Вы получите письмо и сразу сможете начать работу с учебными материалами. Онлайн-экзамен возможен через неделю после открытия доступа.\n\nЕсли есть вопросы, просто ответьте на это письмо.\n\nСпортивный привет,\nWorld Boxing Union"]];
+    // Rechnung (PDF) mit seinen Daten – geht als Anhang mit
+    [$pdf, $no] = ausInvoice($d, $k, $lang);
+    $pdfName = "WBU-Rechnung-$no.pdf";
     $host = preg_replace('/^www\./', '', preg_replace('/[^a-z0-9.\-]/i', '', $_SERVER['HTTP_HOST'] ?? '')) ?: 'wbu-boxing.com';
-    $hdr = "From: World Boxing Union <noreply@$host>\r\nReply-To: info@wbu-boxing.com\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
-    @mail($email, '=?UTF-8?B?' . base64_encode($T[$lang][0]) . '?=', $T[$lang][1], $hdr);
+    $send = function ($to, $subj, $body) use ($host, $pdf, $pdfName) {
+        $bnd = 'wbu' . bin2hex(random_bytes(8));
+        $hdr = "From: World Boxing Union <noreply@$host>\r\nReply-To: info@wbu-boxing.com\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"$bnd\"";
+        $msg = "--$bnd\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($body)) . "\r\n"
+             . "--$bnd\r\nContent-Type: application/pdf; name=\"$pdfName\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"$pdfName\"\r\n\r\n" . chunk_split(base64_encode($pdf)) . "\r\n--$bnd--";
+        return @mail($to, '=?UTF-8?B?' . base64_encode($subj) . '?=', $msg, $hdr);
+    };
+    $send($email, $T[$lang][0], str_replace($zw, "$no $name", $T[$lang][1]));
+    $zw = "$no $name";
     $W = "Neue Kursanmeldung: {$C[$k][0]}\n\nName: $name\nAdresse: {$d['s']}, {$d['z']} {$d['c']}, {$d['l']}\nTelefon: {$d['t']}\nE-Mail: $email\nSprache: " . strtoupper($lang) .
          "\n\nSportlicher Lebenslauf:\n{$d['cv']}\n\nReferenz: " . ($d['rn'] !== '' ? $d['rn'] : '– keine Angabe –') . " (" . AUS_REL[$d['rr']] . ")\nTelefon: " . ($d['rt'] ?: '–') . "\nE-Mail: " . ($d['rm'] ?: '–') .
          "\n\nVerwendungszweck: $zw\nFreischalten nach Zahlungseingang: www.wbu-boxing.com → Schloss → Benutzer.";
-    @mail('info@wbu-boxing.com', '=?UTF-8?B?' . base64_encode("Kursanmeldung: $name – {$C[$k][0]}") . '?=', $W, $hdr);
+    $send('info@wbu-boxing.com', "Kursanmeldung: $name – {$C[$k][0]} (Rechnung $no)", $W);
+    return $no;
 }
 function rightMail($email, $x, $g) {
     $lang = in_array($x['lang'] ?? '', ['de', 'en', 'es', 'fr', 'ru'], true) ? $x['lang'] : 'de';
@@ -1789,6 +1821,12 @@ case 'n_del':
     }, true);
     out(['ok' => true]);
 
+case 'a_inv':      // Super-User: Rechnung einer Kursanmeldung als PDF (base64)
+    $me = needLogin($in['tok'] ?? ''); if (!isSuper($me)) fail('Nur für die WBU', 403);
+    $no = preg_replace('/[^A-Z0-9-]/', '', (string)($in['no'] ?? '')); $f = ausDir() . "/rechnungen/$no.pdf";
+    if ($no === '' || !file_exists($f)) fail('Rechnung nicht gefunden', 404);
+    out(['ok' => true, 'no' => $no, 'pdf' => base64_encode(file_get_contents($f))]);
+
 case 'a_apply':    // Ausbildung: Anmeldung zu einem Kurs mit Daten, sportlichem Lebenslauf und Referenz
     $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? ''); $pk = in_array($k, ['pk_boxen', 'pk_k1'], true); if (!$pk && !isset(AUS_C[$k])) fail('Unbekannter Kurs');
     $ks = $pk ? [substr($k, 3), 'off'] : [$k];
@@ -1801,8 +1839,9 @@ case 'a_apply':    // Ausbildung: Anmeldung zu einem Kurs mit Daten, sportlichem
     $d['ts'] = time(); $em = $me['email'];
     if ($pk) $d['pkg'] = $k;
     withClubs(function (&$c) use ($em, $ks, $d) { if (!isset($c[$em])) fail('Konto nicht gefunden', 404); foreach ($ks as $kk) $c[$em]['apply'][$kk] = $d; if (empty($c[$em]['tel'])) $c[$em]['tel'] = $d['t']; }, true);
-    ausMailApply($em, $d, $k);
-    out(['ok' => true]);
+    $no = ausMailApply($em, $d, $k);
+    withClubs(function (&$c) use ($em, $ks, $no) { foreach ($ks as $kk) if (isset($c[$em]['apply'][$kk])) $c[$em]['apply'][$kk]['inv'] = $no; }, true);
+    out(['ok' => true, 'inv' => $no]);
 
 case 'a_me':       // Ausbildung: Status aller Kurse für das eingeloggte Konto
     $me = needLogin($in['tok'] ?? ''); $raw = ausAcc($me['email']) ?: [];
