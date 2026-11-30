@@ -1634,6 +1634,7 @@ const TG={'European Champion':['Europameister','Campeón de Europa','Champion d\
  'Asian Youth Champion':['Jugend-Asienmeister','Campeón de Asia juvenil','Champion d\'Asie jeunes','Чемпион Азии среди молодёжи'],
  'International Youth Champion':['Internationaler Jugendmeister','Campeón internacional juvenil','Champion international jeunes','Интернациональный чемпион среди молодёжи'],'Former International Youth Champion':['Ehem. Internationaler Jugendmeister','Ex campeón internacional juvenil','Ancien champion international jeunes','Экс-интернациональный чемпион среди молодёжи'],
  'Female World Champion':['Weltmeisterin','Campeona mundial','Championne du monde','Чемпионка мира'],'Female Intercontinental Champion':['Interkontinental-Meisterin','Campeona intercontinental','Championne intercontinentale','Интерконтинентальная чемпионка']};
+const kgR=x=>L==='ru'?String(x).replace(/\bkg\b/g,'кг').replace(/\blbs\b/g,'фунт.'):x;
 let L=(()=>{const q=new URLSearchParams(location.search).get('lang');if(LANGS.includes(q))return q;try{const s=localStorage.getItem('wbuLang');if(LANGS.includes(s))return s}catch(e){}return 'en'})();
 let U=(()=>{try{return localStorage.getItem('wbuUnit')||'kg'}catch(e){return 'kg'}})(),Q='';
 const t=k=>(T[L]||T.en)[k]||T.en[k],li=()=>['de','es','fr','ru'].indexOf(L);
@@ -1641,7 +1642,7 @@ const tx=(M,x)=>L==='en'||!M[x]?x:M[x][li()];
 function dv(c){const q=Q,hit=n=>q&&n.toLowerCase().includes(q);const name=tx(KL,c.kl);
   if(q&&!(name+' '+c.kl).toLowerCase().includes(q)&&![c.champ,...c.extra.map(e=>e.n),...c.list.map(x=>x.n)].some(n=>n.toLowerCase().includes(q)))return'';
   const vac=/^vacant$/i.test(c.champ);
-  return `<section class="dv"><div class="dvh"><h2 class="H">${esc(name)}</h2><div class="w">${esc(U==='kg'?c.kg:c.lbs)} · ${esc(U==='kg'?c.lbs:c.kg)}</div></div>
+  return `<section class="dv"><div class="dvh"><h2 class="H">${esc(name)}</h2><div class="w">${esc(kgR(U==='kg'?c.kg:c.lbs))} · ${esc(kgR(U==='kg'?c.lbs:c.kg))}</div></div>
    <div class="ch ${vac?'vac':''}"><span class="cr">👑</span><div><small>${t('wc').toUpperCase()}</small><div class="n">${esc(vac?t('vac'):c.champ)}</div></div></div>
    ${c.extra.map(e=>`<div class="ch ex"><span class="cr">👑</span><div><small>WBU ${esc(tx(TG,e.k)).toUpperCase()}</small><div class="n">${esc(e.n)}</div></div></div>`).join('')}
    <ol class="rk">${c.list.map(x=>`<li class="${hit(x.n)?'hit':''}"><span class="p">${x.r}</span><span class="nm">${esc(x.n)}</span>${x.t?`<span class="tag ${/^Former/.test(x.t)?'f':''}">WBU ${esc(tx(TG,x.t))}</span>`:'<span></span>'}</li>`).join('')}</ol></section>`}

@@ -318,7 +318,7 @@ function chFromResults(L){const out=[];
    const ti=parts.find(x=>/meisterschaft|champion|title|titel/i.test(x));if(!ti)continue;
    const sp=parts.find(x=>CH_SP.includes(x))||(/3/.test(f.dur||'')?'Profi':'Semi-Pro');const w=parts.find(x=>/gewicht|weight|kg|lbs/i.test(x))||'';
    const win=f.w==='R'?f.red:f.blue,inf=String((f.w==='R'?f.ri:f.bi)||'').split(' · '),age=inf.find(x=>/\d+ J\./.test(x))||'';
-   out.push({sp,t:ti,n:win,c:inf.filter(x=>x&&!/\d+ J\.|kg$/.test(x)).join(' · '),w:w.replace(/\s*·.*$/,''),a:sp==='Master'&&age?'Master · '+age.replace(' J.',' Jahre'):'',d,ev:g.name})}}
+   out.push({sp,t:ti,n:win,c:inf.filter(x=>x&&!/\d+ J\.|kg$/.test(x)).join(' · '),w:w.replace(/\s*·.*$/,''),a:sp==='Master'&&age?'Master · '+age.replace(' J.',' '+({de:'Jahre',en:'years',es:'años',fr:'ans',ru:'л.'}[L]||'years')):'',d,ev:g.name})}}
  return out}
 // BoxRec-Archiv als schmale Leiste: Knopf klappt die Gewichtsklassen auf
 const BR=id=>`https://boxrec.com/en/titles?titles_filter%5Bsex%5D=all&titles_filter%5BsportId%5D=all&titles_filter%5BtitleId%5D=${id}&titles_filter%5Bdivision%5D=results&titles_filter%5Blang%5D=en`;

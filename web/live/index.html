@@ -73,7 +73,10 @@ th{font-size:12px;color:#000;text-transform:uppercase}
       if(k.length>=4||/^[A-ZÄÖÜ][a-zäöüß]{2}$/.test(k))FR.push([k,v])}
     FR.sort(function(a,b){return b[0].length-a[0].length});
     FR=FR.map(function(p){return [new RegExp('(^|[^\\p{L}])'+esc(p[0])+'(?![\\p{L}])','gu'),p[1]]})}
-  function tr(s){
+  var UJ={en:' yrs',es:' años',fr:' ans',ru:' л.'};
+  function units(s){if(typeof s!=='string'||L==='de')return s;s=s.replace(/(\d)\s?J\.(?=\s|$|[·,)])/g,'$1'+UJ[L]);if(L==='ru')s=s.replace(/(\d)\s?kg\b/g,'$1 кг').replace(/^kg$/,'кг');return s}
+  function tr(s){return units(tr0(s))}
+  function tr0(s){
     if(L==='de'||s==null)return s;s=String(s);if(!/[A-Za-zÄÖÜäöüß]{2}/.test(s))return s;
     var lead=s.match(/^\s*/)[0],trail=s.match(/\s*$/)[0],c=norm(s),v=MAP[c];
     if(v!=null)return lead+v+trail;
