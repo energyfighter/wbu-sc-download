@@ -156,9 +156,10 @@ const T={
   pass:'Получи свой Sportpass!',passT:'Официальный международный спортивный паспорт WBU – для боксёров всех видов спорта WBU.',passB:'Заказать',more:'Быстрые ссылки',
   t1:'Мировой рейтинг',t1s:'Чемпионы и Топ-15 в 18 категориях',t2:'Результаты',t2s:'Все результаты гал и турниров',t3:'WBU Live',t3s:'Список боёв и результаты онлайн',foot:'Официальный сайт World Boxing Union.'}};
 let L=(()=>{const q=new URLSearchParams(location.search).get('lang');if(LANGS.includes(q))return q;try{const s=localStorage.getItem('wbuLang');if(LANGS.includes(s))return s}catch(e){}return 'en'})();
-Object.assign(T.de,{older:'Ältere Beiträge',newer:'Neuere Beiträge',page:'Seite',allp:'Alle Plakate ansehen',plt:'WBU Plakate',pls:'Alle Shows und Veranstaltungen – Plakat antippen zum Vergrößern.'});
-Object.assign(T.en,{older:'Older posts',newer:'Newer posts',page:'Page',allp:'See all posters',plt:'WBU Posters',pls:'All shows and events – tap a poster to enlarge.'});
-Object.assign(T.es,{older:'Publicaciones anteriores',newer:'Publicaciones recientes',page:'Página',allp:'Ver todos los carteles',plt:'Carteles WBU',pls:'Todos los shows y eventos – toca un cartel para ampliarlo.'});
+Object.assign(T.de,{morefb:'Weitere Beiträge auf Facebook',older:'Ältere Beiträge',newer:'Neuere Beiträge',page:'Seite',allp:'Alle Plakate ansehen',plt:'WBU Plakate',pls:'Alle Shows und Veranstaltungen – Plakat antippen zum Vergrößern.'});
+Object.assign(T.en,{morefb:'More posts on Facebook',older:'Older posts',newer:'Newer posts',page:'Page',allp:'See all posters',plt:'WBU Posters',pls:'All shows and events – tap a poster to enlarge.'});
+Object.assign(T.es,{morefb:'Más publicaciones en Facebook',older:'Publicaciones anteriores',newer:'Publicaciones recientes',page:'Página',allp:'Ver todos los carteles',plt:'Carteles WBU',pls:'Todos los shows y eventos – toca un cartel para ampliarlo.'});
+if(T.fr)Object.assign(T.fr,{morefb:'Plus de publications sur Facebook'});if(T.ru)Object.assign(T.ru,{morefb:'Больше публикаций в Facebook'});
 const t=k=>(T[L]||T.en)[k]||T.en[k];
 const lq=u=>u.startsWith(WWW)?u+(u.includes('?')?'&':'?')+'lang='+L:u;
 // Neue WBU-Seiten werden UNTER Kopf, Banner und Menü angezeigt (Menü bleibt immer stehen)
@@ -199,7 +200,7 @@ function home(){const FB='https://www.facebook.com/WorldBoxingUnionV';
    <section class="fb nw"><h3 class="H">WBU News</h3><div id="nwl" class="nwl"><p class="nwe">…</p></div></section></div>
   <aside class="side">
    <div class="card"><h3 class="H">${t('pass')}</h3><a href="${W}/sportpass-2/"><img src="${UP}2024/06/picpass-1.jpg" alt="WBU Sportpass"></a><p>${t('passT')}</p><a class="btn" href="${W}/sportpass-2/">${t('passB')} ›</a></div>
-   <div class="card shows"><h3 class="H">WBU Shows</h3><div class="sl" id="showsL">${showsHtml()}</div><a class="btn allp" href="#plakate">${t('allp')} ›</a></div>
+   <div class="card shows"><h3 class="H">WBU Shows</h3><div class="sl" id="showsL">${showsHtml()}</div></div>
   </aside></div>`}
 // Seite im Rahmen: Pfad + Sprache; deren eigenes Kopf-Menü wird ausgeblendet, Untermenüs (z. B. Fight Quiz) bleiben
 const FBOX=()=>`<h3 class="H">${t('fb')}</h3><div class="tg"><iframe title="WBU News" src="https://widget.tagembed.com/339487?website=1" allow="fullscreen" loading="lazy"></iframe></div><a class="btn" href="https://www.facebook.com/WorldBoxingUnionV" target="_blank" rel="noopener">${t('fbb')} ›</a>`;
@@ -252,15 +253,24 @@ const SHOWS_ALL=[
  {d:'2027-05-29',img:'/start/img/show-2027-05-29-wadersloh.jpg',t:'WBU Deutsche Meisterschaft – Wadersloh',n:'WBU Deutsche Meisterschaft',ort:'Wadersloh',st:['2027-05-29T19:00']},
 ];
 let SHOWS=(()=>{const n=new Date(),h=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
- return SHOWS_ALL.filter(x=>x.d>=h).sort((a,b)=>a.d<b.d?-1:1)})();
-function showsHtml(){return SHOWS.filter(x=>x.img).length?SHOWS.filter(x=>x.img).slice(0,20).map(x=>x.lid?`<a href="/live/?l=${x.lid}" title="${x.t}"><img src="${x.img}" alt="${x.t}" loading="lazy"></a>`:`<a href="${x.img}" onclick="return zoomU('${x.img}')" title="${x.t}"><img src="${x.img}" alt="${x.t}" loading="lazy"></a>`).join(''):`<p>${t('noshow')}</p>`}
+ const up=SHOWS_ALL.filter(x=>x.d>=h).sort((a,b)=>a.d<b.d?-1:1),past=SHOWS_ALL.filter(x=>x.d<h).sort((a,b)=>a.d<b.d?1:-1);return up.concat(past)})();
+// Plakate rechts so lang wie die Beiträge links: oben die kommenden, darunter die vergangenen; was über das Ende der Beiträge hinausgeht, wird ausgeblendet
+function showsFit(){const m=document.querySelector('.main'),b=document.getElementById('showsL');if(!m||!b||!m.firstElementChild)return;
+  const A=[...b.children].filter(x=>x.tagName==='A');A.forEach(a=>a.style.display='');
+  const left=m.firstElementChild.getBoundingClientRect(),side=b.getBoundingClientRect();
+  if(side.left<left.right-5){A.forEach((a,i)=>{if(i>=6)a.style.display='none'});return}   // Handy: untereinander – höchstens 6 Plakate
+  A.forEach((a,i)=>{if(i>0&&a.getBoundingClientRect().bottom>left.bottom+40)a.style.display='none'})}
+addEventListener('resize',()=>{clearTimeout(window.__sf);window.__sf=setTimeout(showsFit,200)});
+document.addEventListener('load',e=>{if(e.target&&e.target.tagName==='IMG'){clearTimeout(window.__sf);window.__sf=setTimeout(showsFit,150)}},true);
+setInterval(showsFit,3000);
+function showsHtml(){return SHOWS.filter(x=>x.img).length?SHOWS.filter(x=>x.img).map(x=>x.lid?`<a href="/live/?l=${x.lid}" title="${x.t}"><img src="${x.img}" alt="${x.t}" loading="lazy"></a>`:`<a href="${x.img}" onclick="return zoomU('${x.img}')" title="${x.t}"><img src="${x.img}" alt="${x.t}" loading="lazy"></a>`).join(''):`<p>${t('noshow')}</p>`}
 // Galas aus WBU Sports (Plakat vom Veranstalter hochgeladen + Countdown) automatisch dazunehmen
 function showsMerge(list){const norm=x=>(x||'').toLowerCase().replace(/[^a-z0-9äöüß]/g,'');let ch=false;
  (list||[]).forEach(a=>{const m=SHOWS_ALL.find(x=>(x.d===a.d||(x.st||[]).some(v=>v.slice(0,10)===a.d))&&norm(x.ort)===norm(a.ort));
   if(m){if(!m.img&&a.img){m.img=a.img;ch=true}if(a.lid&&!m.lid){m.lid=a.lid;ch=true}return}
   SHOWS_ALL.push({d:a.d,img:a.img,t:a.n+(a.ort?' – '+a.ort:''),n:a.n,ort:a.ort,st:a.st,lid:a.lid});ch=true});
  if(!ch)return;const n=new Date(),h=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
- SHOWS=SHOWS_ALL.filter(x=>x.d>=h).sort((a,b)=>a.d<b.d?-1:1);const b=document.getElementById('showsL');if(b)b.innerHTML=showsHtml();try{cdDraw()}catch(e){}}
+ SHOWS=(()=>{const up=SHOWS_ALL.filter(x=>x.d>=h).sort((a,b)=>a.d<b.d?-1:1),past=SHOWS_ALL.filter(x=>x.d<h).sort((a,b)=>a.d<b.d?1:-1);return up.concat(past)})();const b=document.getElementById('showsL');if(b)b.innerHTML=showsHtml();try{cdDraw()}catch(e){}}
 fetch('/scorecard/api.php?a=shows',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.ok)showsMerge(j.shows)}).catch(()=>{});
 const GUERTEL=[5,1,6,2,7,3,8,4].map(n=>'/start/img/guertel-'+String(n).padStart(2,'0')+'.jpg');
 function guertelSeite(v){v.innerHTML=`<div class="in wpw"><h1 class="H">${t('belts')}</h1><div class="bar"></div><div class="gg">${GUERTEL.map((u,i)=>`<a href="${u}" onclick="return zoom(${i})"><img src="${u}" alt="WBU ${t('belts')} ${i+1}" loading="lazy"></a>`).join('')}</div></div>`}
@@ -504,7 +514,7 @@ async function newsLoad(){const el=document.getElementById('nwl');if(!el)return;
  box.innerHTML=NW.list.slice((pg-1)*PER,pg*PER).map(p=>{const q=nTr(p),kurz=q.x;
   const MX=6,sh=Math.min(p.n,MX);
   return `<article class="nc" id="n-${p.id}"><div class="nb"><div class="nd">${nDate(p.d)}</div><h4>${nEsc(q.t)}</h4><p>${nEsc(kurz)}</p>
-  ${p.n?`<div class="ng">${Array.from({length:sh},(_,i)=>`<img src="${nImg(p.id,i)}" alt="" loading="lazy" onclick="event.stopPropagation();zoomU(this.src)">`).join('')}${p.n>MX?`<span class="more">+${p.n-MX}</span>`:''}</div>`:''}</div></article>`}).join('')+newsPager(pg,Math.ceil(NW.list.length/PER))}
+  ${p.n?`<div class="ng">${Array.from({length:sh},(_,i)=>`<img src="${nImg(p.id,i)}" alt="" loading="lazy" onclick="event.stopPropagation();zoomU(this.src)">`).join('')}${p.n>MX?`<span class="more">+${p.n-MX}</span>`:''}</div>`:''}</div></article>`}).join('')+newsPager(pg,Math.ceil(NW.list.length/PER))+(pg>=Math.ceil(NW.list.length/PER)?`<div class="npg"><a class="btn" href="https://www.facebook.com/WorldBoxingUnionV" target="_blank" rel="noopener">${t('morefb')} ›</a></div>`:'');setTimeout(showsFit,300)}
 function newsPager(pg,n){if(n<2)return'';let h='<nav class="npg">';
  if(pg>1)h+=`<button onclick="newsPage(${pg-1})">‹ ${t('newer')}</button>`;
  for(let i=1;i<=n;i++)h+=`<button class="${i===pg?'on':''}" onclick="newsPage(${i})">${i}</button>`;
