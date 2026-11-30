@@ -422,7 +422,7 @@ function withClubs($fn, $write = false) {
     flock($h, LOCK_UN); fclose($h);
     return $res;
 }
-function clubPublic($email, $a) { return ['email' => $email, 'club' => $a['club'], 'trainer' => $a['trainer'], 'tel' => $a['tel'], 'rolle' => $a['rolle'] ?? 'club', 'rights' => array_values((array)($a['rights'] ?? []))]; }
+function clubPublic($email, $a) { return ['email' => $email, 'club' => $a['club'], 'trainer' => $a['trainer'], 'tel' => $a['tel'], 'rolle' => $a['rolle'] ?? 'club', 'rights' => array_values((array)($a['rights'] ?? [])), 'rech' => $a['rech'] ?? null]; }
 /** Nur mit Login (Turniere, Teilnehmer, Unterlagen) – der Live-Monitor bleibt frei */
 /** Wie viele Konten sind registriert (nach Rolle)? */
 function kontenZahl() {
@@ -483,8 +483,8 @@ function invoicePdf($t, $o, $inv) {
         $sum += (float)$it['fee']; $y -= 24;
     }
     $rtxt($R + 2, $y + 8, '-----------'); $y -= 18;
-    $txt(348, $y, 'Summe:'); $rtxt($R, $y, euroR($sum)); $y -= 70;
-    if ($y < 300) { $newPage(); $y = $PH - 90; }
+    $txt(348, $y, 'Summe:'); $rtxt($R, $y, euroR($sum)); $y -= 40;
+    if ($y < 285) { $newPage(); $y = $PH - 90; }
     $offen = !empty($inv['open']);
     $txt($L, $y, $offen ? 'Ohne Mehrwertsteuer (§ 19 UStG).' : 'Ohne Mehrwertsteuer (§ 19 UStG). Der Rechnungsbetrag ist bereits vollständig bezahlt – vielen Dank!', 'Helvetica-Bold', 10.5);
     $y -= 12;
@@ -2379,6 +2379,9 @@ case 't_cartdel':   // Verein: Sportler aus dem Warenkorb nehmen
         $o = &$t['orders'][$in['oid']];
         if ($o['club'] !== $club['email'] || ostat($o) !== 'cart') fail('Diese Anmeldung kann nicht abgeschlossen werden');
         if (orderTotal($t, $o['id']) <= 0) fail('Die Anmeldung ist leer');
+        $rv = (array)($in['rech'] ?? []); $rech = []; foreach (['e' => 120, 's' => 120, 'z' => 20, 'o' => 80, 'l' => 60] as $f => $mx) $rech[$f] = txt($rv[$f] ?? '', $mx);
+        if (in_array('', $rech, true)) fail('Bitte die Rechnungsanschrift vollständig ausfüllen.');
+        $o['rech'] = $rech; $em = $club['email']; withClubs(function (&$c) use ($em, $rech) { if (isset($c[$em])) $c[$em]['rech'] = $rech; }, true);
         $o['closed'] = time(); $o['total'] = orderTotal($t, $o['id']);
         $names = []; foreach ($t['regs'] as $x) if (($x['oid'] ?? '') === $o['id'] && empty($x['storno'])) $names[] = "- {$x['vorname']} {$x['name']} (Kategorie {$x['nr']}): " . euro($x['fee']);
         // Rechnung gleich mitschicken (an den Verein, sonst an die Person, die angemeldet hat)
@@ -2386,6 +2389,7 @@ case 't_cartdel':   // Verein: Sportler aus dem Warenkorb nehmen
         $t['invSeq'] = (int)($t['invSeq'] ?? 0) + 1;
         $o['inv'] = ['no' => invPrefix($t) . '-' . sprintf('%04d', $t['invSeq']), 'date' => time(), 'items' => orderInvItems($t, $o), 'name' => $acc['trainer'] ?? '', 'pre' => 1];
         $GLOBALS['INV_LANG'] = in_array($acc['lang'] ?? '', ['en', 'es', 'fr', 'ru'], true) ? $acc['lang'] : 'de';
+        $o['inv']['addr'] = [$rech['e'], ($acc['trainer'] ?? '') !== $rech['e'] ? ($acc['trainer'] ?? '') : '', $rech['s'], trim($rech['z'] . ' ' . $rech['o']), $rech['l'], $o['club']];
         $pdf = invoicePdf($t, $o, $o['inv'] + ['open' => 1, 'ref' => $o['code'], 'bank' => ['inhaber' => $t['inhaber'] ?? '', 'iban' => $t['iban'] ?? '', 'bic' => $t['bic'] ?? '']]);
         wbuMailPdf($o['club'], "Deine Anmeldung {$o['code']} – bitte jetzt überweisen – {$t['name']}",
             "Hallo,\n\nvielen Dank für deine Anmeldung zu {$t['name']}:\n\n" . implode("\n", $names) . "\n\nBitte überweise jetzt genau diesen Betrag:\n\n" .
