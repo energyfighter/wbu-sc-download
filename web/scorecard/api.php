@@ -356,7 +356,8 @@ function withLive($id, $fn, $write = false) {
     return $res;
 }
 const SUPER_ADMINS = ['1229d6a92e8ee18ddc6e38a831aeb6f769c980fd19be0826f5d4f9f310bd13ce'];
-function isSuper($acc) { return $acc && in_array(hash('sha256', strtolower(trim((string)($acc['email'] ?? '')))), SUPER_ADMINS, true); }
+function isSuper($acc) { return $acc && (in_array(hash('sha256', strtolower(trim((string)($acc['email'] ?? '')))), SUPER_ADMINS, true) || in_array('super', (array)($acc['rights'] ?? []), true)); }
+function isMainSuper($email) { return in_array(hash('sha256', strtolower(trim((string)$email))), SUPER_ADMINS, true); }
 // Supervisor hat sich mit dieser Gala verbunden -> ab jetzt erscheint der Live-Monitor auf der Startseite
 function supTouch($lid) { if (!$lid || !file_exists(lvfile($lid))) return;
     try { withLive($lid, function (&$l) { $l['sup'] = time(); }, true); } catch (Throwable $e) {} }
@@ -421,7 +422,7 @@ function withClubs($fn, $write = false) {
     flock($h, LOCK_UN); fclose($h);
     return $res;
 }
-function clubPublic($email, $a) { return ['email' => $email, 'club' => $a['club'], 'trainer' => $a['trainer'], 'tel' => $a['tel'], 'rolle' => $a['rolle'] ?? 'club']; }
+function clubPublic($email, $a) { return ['email' => $email, 'club' => $a['club'], 'trainer' => $a['trainer'], 'tel' => $a['tel'], 'rolle' => $a['rolle'] ?? 'club', 'rights' => array_values((array)($a['rights'] ?? []))]; }
 /** Nur mit Login (Turniere, Teilnehmer, Unterlagen) – der Live-Monitor bleibt frei */
 /** Wie viele Konten sind registriert (nach Rolle)? */
 function kontenZahl() {
@@ -555,7 +556,7 @@ function clubByToken($tok) {
     if (!is_string($tok) || strlen($tok) < 20 || !file_exists(clubsFile())) return null;
     $c = json_decode((string)@file_get_contents(clubsFile()), true) ?: [];
     $hs = hash('sha256', $tok);
-    foreach ($c as $em => $a) if (in_array($hs, $a['tok'] ?? [], true)) return clubPublic($em, $a);
+    foreach ($c as $em => $a) if (in_array($hs, $a['tok'] ?? [], true)) return empty($a['blocked']) ? clubPublic($em, $a) : null;
     return null;
 }
 
@@ -655,6 +656,25 @@ function regMails($email, $in) {
       'fr' => ['Bienvenue à la World Boxing Union', "Bonjour $name,\n\nBienvenue à la World Boxing Union (WBU) ! Ton compte sur www.wbu-boxing.com a été créé.\n\nConnexion : sur www.wbu-boxing.com, touche le cadenas en haut et connecte-toi avec ton adresse e-mail ($email) et ton mot de passe.\n\nD'autres services (p. ex. formations) seront activés pour toi dès qu'ils seront disponibles – tu recevras un message.\n\nSi tu ne t'es pas inscrit, réponds brièvement à cet e-mail.\n\nWorld Boxing Union"],
       'ru' => ['Добро пожаловать в World Boxing Union', "Здравствуйте, $name!\n\nДобро пожаловать в World Boxing Union (WBU)! Ваш аккаунт на www.wbu-boxing.com создан.\n\nВход: на www.wbu-boxing.com нажмите на замок вверху и войдите с вашим e-mail ($email) и паролем.\n\nДругие услуги (например, обучение) будут открыты для вас, как только станут доступны – вы получите уведомление.\n\nЕсли вы не регистрировались, пожалуйста, коротко ответьте на это письмо.\n\nWorld Boxing Union"],
     ];
+    $host = preg_replace('/^www\./', '', preg_replace('/[^a-z0-9.\-]/i', '', $_SERVER['HTTP_HOST'] ?? '')) ?: 'wbu-boxing.com';
+    $hdr = "From: World Boxing Union <noreply@$host>\r\nReply-To: info@wbu-boxing.com\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
+    @mail($email, '=?UTF-8?B?' . base64_encode($T[$lang][0]) . '?=', $T[$lang][1], $hdr);
+}
+// Freischaltung eines Rechts: E-Mail an den Benutzer in seiner Sprache
+function rightMail($email, $x, $g) {
+    $lang = in_array($x['lang'] ?? '', ['de', 'en', 'es', 'fr', 'ru'], true) ? $x['lang'] : 'de';
+    $N = ['news' => ['WBU News schreiben', 'Writing WBU News', 'Escribir WBU News', 'Rédiger les WBU News', 'Писать WBU News'],
+          'trainer' => ['Trainerausbildung', 'Coach training', 'Formación de entrenadores', 'Formation d’entraîneur', 'Обучение тренеров'],
+          'kampfrichter' => ['Kampfrichter-Ausbildung', 'Officials training', 'Formación de oficiales', 'Formation des officiels', 'Обучение судей'],
+          'veranstalter' => ['Veranstalter', 'Promoter', 'Promotor', 'Organisateur', 'Промоутер'],
+          'supervisor' => ['Supervisor', 'Supervisor', 'Supervisor', 'Superviseur', 'Супервайзер'],
+          'super' => ['Super-User (WBU-Verwaltung)', 'Super user (WBU administration)', 'Superusuario (administración WBU)', 'Super-utilisateur (administration WBU)', 'Суперпользователь (администрирование WBU)']];
+    $k = array_search($lang, ['de', 'en', 'es', 'fr', 'ru'], true); $what = $N[$g][$k] ?? $g; $name = (string)($x['trainer'] ?? '');
+    $T = ['de' => ["Freigeschaltet: $what", "Hallo $name,\n\ndu bist bei der World Boxing Union freigeschaltet für: $what.\n\nAnmelden: auf www.wbu-boxing.com oben auf das Schloss tippen und mit $email einloggen.\n\nWorld Boxing Union"],
+          'en' => ["Unlocked: $what", "Hello $name,\n\nyou have been unlocked at the World Boxing Union for: $what.\n\nLog in: on www.wbu-boxing.com tap the lock at the top and log in with $email.\n\nWorld Boxing Union"],
+          'es' => ["Activado: $what", "Hola $name:\n\nla World Boxing Union te ha activado para: $what.\n\nIniciar sesión: en www.wbu-boxing.com toca el candado arriba e inicia sesión con $email.\n\nWorld Boxing Union"],
+          'fr' => ["Activé : $what", "Bonjour $name,\n\nla World Boxing Union t’a activé pour : $what.\n\nConnexion : sur www.wbu-boxing.com, touche le cadenas en haut et connecte-toi avec $email.\n\nWorld Boxing Union"],
+          'ru' => ["Доступ открыт: $what", "Здравствуйте, $name!\n\nWorld Boxing Union открыл вам доступ: $what.\n\nВход: на www.wbu-boxing.com нажмите на замок вверху и войдите с $email.\n\nWorld Boxing Union"]];
     $host = preg_replace('/^www\./', '', preg_replace('/[^a-z0-9.\-]/i', '', $_SERVER['HTTP_HOST'] ?? '')) ?: 'wbu-boxing.com';
     $hdr = "From: World Boxing Union <noreply@$host>\r\nReply-To: info@wbu-boxing.com\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
     @mail($email, '=?UTF-8?B?' . base64_encode($T[$lang][0]) . '?=', $T[$lang][1], $hdr);
@@ -1285,7 +1305,7 @@ case 'c_register':   // Club / Trainer / Einzelsportler legt ein Konto an
     $r = withClubs(function (&$c) use ($email, $pw, $club, $trainer, $in) {
         if (isset($c[$email])) fail('Für diese E-Mail gibt es schon ein Konto – bitte einloggen');
         $rolle = in_array($in['rolle'] ?? '', ['club', 'trainer', 'einzel', 'veranstalter', 'sup', 'ref', 'sonst'], true) ? $in['rolle'] : 'club';
-        $c[$email] = ['club' => $club, 'trainer' => $trainer, 'tel' => txt($in['tel'] ?? '', 40), 'rolle' => $rolle, 'pw' => password_hash($pw, PASSWORD_DEFAULT), 'created' => time(), 'tok' => []];
+        $c[$email] = ['club' => $club, 'trainer' => $trainer, 'tel' => txt($in['tel'] ?? '', 40), 'rolle' => $rolle, 'pw' => password_hash($pw, PASSWORD_DEFAULT), 'created' => time(), 'tok' => [], 'lang' => substr(preg_replace('/[^a-z]/', '', strtolower((string)($in['lang'] ?? ''))), 0, 2)];
         $tok = newToken($c[$email]);
         return ['tok' => $tok, 'me' => clubPublic($email, $c[$email])];
     }, true);
@@ -1296,6 +1316,7 @@ case 'c_login':
     $email = mb_strtolower(trim((string)($in['email'] ?? '')));
     $r = withClubs(function (&$c) use ($email, $in) {
         if (!isset($c[$email]) || !password_verify((string)($in['pw'] ?? ''), $c[$email]['pw'])) { sleep(1); fail('E-Mail oder Passwort falsch', 403); }
+        if (!empty($c[$email]['blocked'])) fail('Dieses Konto ist gesperrt – bitte an info@wbu-boxing.com wenden', 403);
         $tok = newToken($c[$email]);
         return ['tok' => $tok, 'me' => clubPublic($email, $c[$email])];
     }, true);
@@ -1582,6 +1603,38 @@ case 'n_del':
         fail('Bericht nicht gefunden', 404);
     }, true);
     out(['ok' => true]);
+
+case 'u_list':     // Super-User: alle registrierten Benutzer mit Rechten
+case 'u_set':      // Super-User: Rechte / Rolle / Sperre eines Benutzers ändern
+    $me = needLogin($in['tok'] ?? ''); if (!isSuper($me)) fail('Nur für die WBU', 403);
+    $RIGHTS = ['news', 'trainer', 'kampfrichter', 'veranstalter', 'supervisor', 'super'];
+    $mails = [];
+    $r = withClubs(function (&$c) use ($a, $in, $RIGHTS, $me, &$mails) {
+        if ($a === 'u_set') {
+            $em = mb_strtolower(trim((string)($in['email'] ?? ''))); if (!isset($c[$em])) fail('Konto nicht gefunden', 404);
+            $x = &$c[$em];
+            if (isset($in['rights'])) {
+                $new = array_values(array_intersect($RIGHTS, (array)$in['rights']));
+                if (in_array('super', $new, true) !== in_array('super', (array)($x['rights'] ?? []), true) && !isMainSuper($me['email'])) fail('Super-User vergeben kann nur der Haupt-Super-User', 403);
+                $old = (array)($x['rights'] ?? []); if (($x['news'] ?? '') === 'ok') $old[] = 'news';
+                foreach (array_diff($new, $old) as $g) $mails[] = [$em, $x, $g];
+                if (in_array('news', $new, true)) $x['news'] = 'ok'; elseif (($x['news'] ?? '') === 'ok') unset($x['news']);
+                $x['rights'] = array_values(array_diff($new, ['news']));
+            }
+            if (isset($in['rolle']) && in_array($in['rolle'], ['club', 'trainer', 'einzel', 'veranstalter', 'sup', 'ref', 'sonst'], true)) $x['rolle'] = $in['rolle'];
+            if (isset($in['blocked'])) { if (isMainSuper($em)) fail('Der Haupt-Super-User kann nicht gesperrt werden', 403); $x['blocked'] = !empty($in['blocked']); if ($x['blocked']) $x['tok'] = []; }
+            unset($x);
+        }
+        $L = [];
+        foreach ($c as $e => $x) { if ($e === '__veranstalter__') continue;
+            $rt = array_values((array)($x['rights'] ?? [])); if (($x['news'] ?? '') === 'ok') array_unshift($rt, 'news');
+            $L[] = ['email' => $e, 'name' => (string)($x['trainer'] ?? ''), 'club' => (string)($x['club'] ?? ''), 'tel' => (string)($x['tel'] ?? ''), 'rolle' => (string)($x['rolle'] ?? 'club'),
+                    'created' => (int)($x['created'] ?? 0), 'rights' => $rt, 'newsReq' => ($x['news'] ?? '') === 'req', 'blocked' => !empty($x['blocked']), 'main' => isMainSuper($e), 'lang' => (string)($x['lang'] ?? '')]; }
+        usort($L, function ($p, $q) { return $q['created'] <=> $p['created']; });
+        return $L;
+    }, $a === 'u_set');
+    foreach ($mails as [$em, $x, $g]) rightMail($em, $x, $g);
+    out(['ok' => true, 'users' => $r]);
 
 case 'n_users':    // Superadmin: Anfragen und Freigaben
 case 'n_grant':

@@ -540,7 +540,7 @@ async function adView(v){v.innerHTML='<div class="ad"><div class="bx">Lade …</
  if(!adTok())return adLogin(v);
  try{const j=await nApi('n_me',{tok:adTok()});Object.assign(AD,{me:j.me,status:j.status,sup:j.super,fb:j.fb,ig:j.ig||''})}catch(e){ckSet(null);return adLogin(v)}
  if(AD.status==='ok'){try{AD.mine=(await nApi('n_mine',{tok:adTok()})).news}catch(e){AD.mine=[]}
-  if(AD.sup){try{AD.users=(await nApi('n_users',{tok:adTok()})).users}catch(e){AD.users=[]}}}
+  if(AD.sup){try{AD.users=(await nApi('u_list',{tok:adTok()})).users}catch(e){AD.users=[]}}}
  adDraw()}
 function adLogin(v){v.innerHTML=`<div class="ad"><div class="bx" style="max-width:460px"><h2>🔒 Intern – Anmelden</h2><small>Mit dem WBU-Konto (dasselbe wie bei WBU Sports).</small>
  <label>E-Mail</label><input id="ade" type="email" autocomplete="username"><label>Passwort</label><input id="adp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')adDoLogin()">
@@ -562,9 +562,35 @@ function adDraw(){const v=document.getElementById('view');if(!v)return;const me=
   <div class="row"><button class="b" onclick="adSave()" ${AD.busy?'disabled':''}>${AD.busy?'Wird veröffentlicht …':e?'Speichern':'Veröffentlichen'}</button>${e?'<button class="b2" onclick="adNew()">Abbrechen</button>':''}</div>
   <div class="msg ${AD.msgErr?'err':'ok'}">${nEsc(AD.msg)}</div></div>
  <div class="bx"><h2>${AD.sup?'Alle Berichte':'Meine Berichte'}</h2>${(AD.mine||[]).length?AD.mine.map(p=>`<div class="li"><span>${nDate(p.d)}</span><b>${nEsc(p.t)}</b>${p.fb?'<span title="auf Facebook">f</span>':''}<button class="b2" onclick="adEdit('${p.id}')">Bearbeiten</button><button class="b2" onclick="adDel('${p.id}')">Löschen</button></div>`).join(''):'<p>Noch keine Berichte.</p>'}</div>
- ${AD.sup?`<div class="bx"><h2>Schreibrechte</h2>${(AD.users||[]).length?AD.users.map(u=>`<div class="li"><b>${u.status==='ok'?'✅':'⏳'} ${nEsc(u.name||u.email)} <small>${nEsc(u.email)}</small></b>${u.status==='ok'?`<button class="b2" onclick="adGrant('${nEsc(u.email)}',0)">Entziehen</button>`:`<button class="bl" onclick="adGrant('${nEsc(u.email)}',1)">Freigeben</button>`}</div>`).join(''):'<p>Keine Anfragen. Wer schreiben möchte, meldet sich hier über das Schloss an und tippt auf „Schreibrechte anfragen“.</p>'}</div>
+ ${AD.sup?`<div class="bx" id="uBox">${adUsersHtml()}</div>
  <div class="bx"><h2>WBU Coin – Presale-Vormerkung</h2>${adWlBox()}</div>
  <div class="bx"><h2>Facebook</h2>${AD.fb?`<p class="ok">✅ Verbunden mit der Seite „${nEsc(AD.fb)}“. Berichte können direkt mitgepostet werden.</p>${AD.ig?`<p class="ok">✅ Instagram: @${nEsc(AD.ig)} – Berichte mit Bild gehen automatisch mit auf Instagram.</p>`:`<p>Instagram ist noch nicht verbunden. Dafür Facebook einmal trennen und neu verbinden – mit den zusätzlichen Berechtigungen instagram_basic, instagram_content_publish und business_management.</p>`}<button class="b2" onclick="adFbOff()">Verbindung trennen</button>`:adFbForm()}</div>`:''}</div>`}
+// ---- Super-User: alle registrierten Benutzer, Rechte freischalten ----
+const U_R=[['news','WBU News'],['trainer','Trainerausbildung'],['kampfrichter','Kampfrichter-Ausbildung'],['veranstalter','Veranstalter'],['supervisor','Supervisor'],['super','Super-User']];
+const U_ROLLE={club:'Verein',trainer:'Trainer',einzel:'Einzelsportler',veranstalter:'Veranstalter',sup:'Supervisor',ref:'Kampfrichter / Offizieller',sonst:'Sonstiges'};
+function uSeen(){try{return +localStorage.getItem('wbuUsersSeen')||0}catch(e){return 0}}
+function adUsersHtml(){const L=AD.users||[],q=(AD.uq||'').toLowerCase(),seen=AD.uSeen0??(AD.uSeen0=uSeen());
+ try{localStorage.setItem('wbuUsersSeen',Math.floor(Date.now()/1000))}catch(e){}
+ const F=L.filter(u=>!q||[u.name,u.club,u.email,U_ROLLE[u.rolle]||u.rolle].join(' ').toLowerCase().includes(q));
+ const neu=L.filter(u=>u.created>seen).length;
+ return `<h2>👥 Benutzer <small style="font-weight:600">(${L.length}${neu?` · <span style="color:#c62828">${neu} neu</span>`:''})</small></h2>
+  <input placeholder="🔍 Suchen: Name, Verein, E-Mail, Rolle" value="${nEsc(AD.uq||'')}" oninput="AD.uq=this.value;document.getElementById('uList').innerHTML=adUsersRows()">
+  <div id="uList">${adUsersRows()}</div>`}
+function adUsersRows(){const L=AD.users||[],q=(AD.uq||'').toLowerCase(),seen=AD.uSeen0||0;
+ const F=L.filter(u=>!q||[u.name,u.club,u.email,U_ROLLE[u.rolle]||u.rolle].join(' ').toLowerCase().includes(q));
+ if(!F.length)return '<p>Keine Benutzer gefunden.</p>';
+ return F.map(u=>{const d=u.created?new Date(u.created*1000).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}):'–',e=nEsc(u.email);
+  return `<div class="li" style="display:block;padding:10px 0;border-bottom:1px solid #ccc;${u.blocked?'opacity:.55':''}">
+   <div><b>${u.created>seen?'<span style="background:#c62828;color:#fff;border-radius:6px;padding:1px 6px;font-size:12px">NEU</span> ':''}${nEsc(u.name||'–')}</b>${u.club&&u.club!=='–'?' · '+nEsc(u.club):''}${u.main?' · <b>Haupt-Super-User</b>':''}${u.blocked?' · <b style="color:#c62828">gesperrt</b>':''}</div>
+   <div><small>${e} · ${nEsc(u.tel||'–')} · registriert ${d}${u.lang?' · '+nEsc(u.lang.toUpperCase()):''}</small></div>
+   <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">Rolle: <select onchange="uSet('${e}',{rolle:this.value})" style="width:auto">${Object.entries(U_ROLLE).map(([k,v])=>`<option value="${k}" ${u.rolle===k?'selected':''}>${v}</option>`).join('')}</select></div>
+   <div class="row" style="gap:12px;margin-top:6px;flex-wrap:wrap">${U_R.map(([k,v])=>`<label style="margin:0;font-weight:600;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" style="width:auto" ${u.rights.includes(k)?'checked':''} ${u.main&&k==='super'?'checked disabled':''} onchange="uRight('${e}','${k}',this.checked)">${v}${k==='news'&&u.newsReq?' <small style="color:#c62828">(angefragt)</small>':''}</label>`).join('')}</div>
+   ${u.main?'':`<div style="margin-top:6px"><button class="b2" onclick="if(confirm('${u.blocked?'Konto wieder freigeben?':'Konto sperren? Der Benutzer kann sich dann nicht mehr einloggen.'}'))uSet('${e}',{blocked:${u.blocked?0:1}})">${u.blocked?'Entsperren':'Sperren'}</button></div>`}
+  </div>`}).join('')}
+async function uSet(email,data){try{const j=await nApi('u_set',Object.assign({tok:adTok(),email},data));AD.users=j.users;const b=document.getElementById('uList');if(b)b.innerHTML=adUsersRows()}catch(e){alert(e.message||e);adDraw()}}
+function uRight(email,k,on){const u=(AD.users||[]).find(x=>x.email===email);if(!u)return;let r=u.rights.filter(x=>x!==k);if(on)r.push(k);
+ if(k==='super'&&on&&!confirm('Diesen Benutzer wirklich zum Super-User machen? Er darf dann alles verwalten.')){adDraw();return}
+ uSet(email,{rights:r})}
 function adWlBox(){if(!AD.wl){if(!AD.wlL){AD.wlL=1;setTimeout(adWlLoad,0)}return `<p>${AD.wlE?nEsc(AD.wlE)+' <button class="b2" onclick="AD.wlL=0;AD.wlE=0;adDraw()">Erneut versuchen</button>':'Lade Anmeldungen …'}</p>`}const L2=AD.wl,ok=L2.filter(x=>x.ok&&!x.blocked);
  return `<p><b>${L2.length}</b> Anmeldungen · <b>${ok.length}</b> E-Mail bestätigt</p><div class="row"><button class="b" onclick="adWlCsv(0)">Wallet-Liste (Alpha Vault) herunterladen</button><button class="b2" onclick="adWlCsv(1)">Alle Daten als Tabelle (CSV)</button><button class="b2" onclick="adWlLoad()">↻ Aktualisieren</button></div>
  <div style="max-height:420px;overflow:auto;margin-top:10px">${L2.map(x=>`<div class="li" style="align-items:flex-start"><span style="min-width:90px">${new Date(x.created*1000).toLocaleDateString('de-DE')}</span><b style="flex:1">${x.ok?'✅':'⏳'} ${nEsc(x.fighter)} <small>${x.klassen.map(nEsc).join(', ')}</small><br><small>${nEsc(x.p.name||'')} · ${nEsc(x.p.email||'')} · ${nEsc(x.p.phone||'')} · ${nEsc([x.p.street,x.p.zip,x.p.city,x.p.country].filter(Boolean).join(', '))}</small><br><small style="word-break:break-all">${nEsc(x.wallet)} · Empfehlungen: ${x.refs||0}${x.refBy?' · geworben von '+nEsc(x.refBy):''}</small></b>${x.blocked?`<button class="bl" onclick="adWlBlock('${x.id}',0)">Entsperren</button>`:`<button class="b2" onclick="adWlBlock('${x.id}',1)">Sperren</button>`}</div>`).join('')}</div>
