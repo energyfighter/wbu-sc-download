@@ -779,6 +779,12 @@ function ausTrQ($k, $lang, $i = null) {
     ausTrSave('q_' . $k, $lang, $add);
     return max(0, count($open) - 1);
 }
+/** fortlaufende Urkunden-Nummer (WBU-00001, WBU-00002 …) */
+function ausCertNo() {
+    $f = ausDir() . '/certno.txt'; $fh = fopen($f, 'c+'); flock($fh, LOCK_EX);
+    $n = (int)stream_get_contents($fh) + 1; ftruncate($fh, 0); rewind($fh); fwrite($fh, (string)$n); fflush($fh); flock($fh, LOCK_UN); fclose($fh);
+    return 'WBU-' . str_pad((string)$n, 5, '0', STR_PAD_LEFT);
+}
 /** Cron: Prüfung freigeschaltet (1 Woche nach Freischaltung bzw. nach Sperre) -> E-Mail in der Sprache des Kontos */
 function ausCron() {
     if (!file_exists(clubsFile())) return 0; $n = 0;
@@ -1801,7 +1807,7 @@ case 'a_submit':   // Prüfung abgeben – Auswertung nur auf dem Server
     $r = withClubs(function (&$c) use ($me, $k, $ok, $pass, $sup) {
         $x = &$c[$me['email']]; $a = (array)($x['aus'][$k] ?? []);
         $a['tries'] = (int)($a['tries'] ?? 0) + 1; $a['score'] = $ok; $a['last'] = time();
-        if ($pass) { $a['passed'] = $a['passed'] ?? time(); $a['cert'] = $a['cert'] ?? strtoupper(substr(bin2hex(random_bytes(4)), 0, 8)); $x['passed'][AUS_C[$k]['right']] = $x['passed'][AUS_C[$k]['right']] ?? time(); unset($a['lock']); }
+        if ($pass) { $a['passed'] = $a['passed'] ?? time(); $a['cert'] = $a['cert'] ?? ($sup ? 'MUSTER' : ausCertNo()); $x['passed'][AUS_C[$k]['right']] = $x['passed'][AUS_C[$k]['right']] ?? time(); unset($a['lock']); }
         elseif (!$sup) { $a['lock'] = time() + AUS_WEEK; }
         $x['aus'][$k] = $a; return $a;
     }, true);
