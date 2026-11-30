@@ -681,7 +681,7 @@ function ausState($me, $raw, $k) {
     $since = (int)($raw['granted'][$r] ?? 0); $a = (array)($raw['aus'][$k] ?? []);
     $open = $since ? $since + AUS_WEEK : 0; $lock = (int)($a['lock'] ?? 0);
     $from = max($open, $lock);
-    return ['access' => $acc, 'passed' => (int)($a['passed'] ?? 0), 'score' => $a['score'] ?? null, 'tries' => (int)($a['tries'] ?? 0),
+    return ['applied' => (int)($raw['apply'][$k]['ts'] ?? 0), 'access' => $acc, 'passed' => (int)($a['passed'] ?? 0), 'score' => $a['score'] ?? null, 'tries' => (int)($a['tries'] ?? 0),
             'examFrom' => $sup ? 0 : $from, 'examOpen' => $acc && ($sup || ($since && time() >= $from)) && empty($a['passed']) || ($sup && $acc)];
 }
 /** Übersetzung per Claude (KI-Schlüssel steht nur in config.php auf dem Server) */
@@ -816,6 +816,31 @@ function ausMailOpen($email, $x, $k) {
           'fr' => ["Ton examen est ouvert : $w", "Bonjour $name,\n\nton examen en ligne « {$w} » est désormais ouvert.\n\nPour commencer : www.wbu-boxing.com → menu « Formation » → se connecter → « Examen ».\n\nBonne chance !\nWorld Boxing Union"],
           'ru' => ["Экзамен открыт: $w", "Здравствуйте, $name!\n\nВаш онлайн-экзамен «{$w}» теперь доступен.\n\nКак начать: www.wbu-boxing.com → меню «Обучение» → войти → «Экзамен».\n\nУдачи!\nWorld Boxing Union"]];
     wbuMail($email, $T[$lang][0], $T[$lang][1]);
+}
+/** Kursgebühren (leer = folgt) und Bankverbindung – stehen nur in der E-Mail, nicht auf der Webseite */
+const AUS_PRICE = ['off' => '99 €', 'boxen' => '299 €', 'k1' => '299 €'];
+const AUS_BANK = "Torsten Knille\nIBAN: DE18 1001 0178 0614 8617 07\nBIC: REVODEB2\nRevolut Bank UAB, Zweigniederlassung Deutschland";
+const AUS_REL = ['Ehemaliger / aktueller Trainer', 'Verein oder Verband', 'Andere Person'];
+function ausMailApply($email, $d, $k) {
+    $lang = in_array($d['lang'] ?? '', AUS_LANGS, true) ? $d['lang'] : 'de'; $li = array_search($lang, AUS_LANGS, true); $name = $d['n'];
+    $C = ['off' => ['Ausbildung der Offiziellen', 'Officials course', 'Formación de oficiales', 'Formation des officiels', 'Обучение официальных лиц'],
+          'boxen' => ['Diplom A Trainerlizenz Boxen', 'Diploma A Coaching Licence Boxing', 'Diploma A Licencia de entrenador Boxeo', 'Diplôme A Licence d’entraîneur Boxe', 'Диплом А – тренерская лицензия: бокс'],
+          'k1' => ['Diplom A Trainerlizenz K1 Kickboxing', 'Diploma A Coaching Licence K1 Kickboxing', 'Diploma A Licencia de entrenador K1 Kickboxing', 'Diplôme A Licence d’entraîneur K1 Kickboxing', 'Диплом А – тренерская лицензия: K1 кикбоксинг']];
+    $w = $C[$k][$li]; $zw = 'WBU ' . ['off' => 'OFF', 'boxen' => 'BOX', 'k1' => 'K1'][$k] . ' ' . $name;
+    $pr = AUS_PRICE[$k] !== '' ? AUS_PRICE[$k] : ['wird dir in Kürze mitgeteilt', 'will be sent to you shortly', 'se te comunicará en breve', 'te sera communiqué prochainement', 'сообщим вам в ближайшее время'][$li];
+    $B = AUS_BANK;
+    $T = ['de' => ["Deine Anmeldung: $w", "Hallo $name,\n\nvielen Dank für deine Anmeldung zur Ausbildung „{$w}“ der World Boxing Union – schön, dass du dabei bist!\n\nDamit wir dich freischalten können, überweise bitte die Kursgebühr:\n\nBetrag: $pr\n$B\nVerwendungszweck: $zw\n\nSobald die Zahlung eingegangen ist und wir deine Angaben geprüft haben, schalten wir den Kurs frei. Du bekommst dann eine E-Mail und kannst sofort mit dem Lernmaterial beginnen. Eine Woche nach der Freischaltung ist die Online-Prüfung möglich.\n\nBei Fragen antworte einfach auf diese E-Mail.\n\nSportliche Grüße\nWorld Boxing Union"],
+          'en' => ["Your registration: $w", "Hello $name,\n\nthank you for registering for the World Boxing Union course “{$w}” – great to have you with us!\n\nTo activate your course, please transfer the course fee:\n\nAmount: $pr\n$B\nReference: $zw\n\nAs soon as the payment has arrived and we have checked your details, we will activate the course. You will receive an e-mail and can start with the study material right away. The online exam is possible one week after activation.\n\nIf you have any questions, simply reply to this e-mail.\n\nBest regards\nWorld Boxing Union"],
+          'es' => ["Tu inscripción: $w", "Hola $name:\n\nmuchas gracias por inscribirte en la formación «{$w}» de la World Boxing Union. ¡Nos alegra contar contigo!\n\nPara activar tu curso, transfiere la tasa del curso:\n\nImporte: $pr\n$B\nConcepto: $zw\n\nEn cuanto recibamos el pago y hayamos comprobado tus datos, activaremos el curso. Recibirás un correo y podrás empezar con el material de inmediato. El examen online es posible una semana después de la activación.\n\nSi tienes preguntas, responde a este correo.\n\nSaludos deportivos\nWorld Boxing Union"],
+          'fr' => ["Ton inscription : $w", "Bonjour $name,\n\nmerci pour ton inscription à la formation « {$w} » de la World Boxing Union – ravi de te compter parmi nous !\n\nPour activer ta formation, merci de virer les frais de formation :\n\nMontant : $pr\n$B\nRéférence : $zw\n\nDès réception du paiement et vérification de tes informations, nous activerons la formation. Tu recevras un e-mail et pourras commencer tout de suite avec les supports de cours. L’examen en ligne est possible une semaine après l’activation.\n\nPour toute question, réponds simplement à cet e-mail.\n\nSportivement\nWorld Boxing Union"],
+          'ru' => ["Ваша заявка: $w", "Здравствуйте, $name!\n\nСпасибо за регистрацию на курс «{$w}» World Boxing Union – рады видеть вас!\n\nЧтобы открыть доступ к курсу, пожалуйста, оплатите взнос:\n\nСумма: $pr\n$B\nНазначение платежа: $zw\n\nКак только оплата поступит и мы проверим ваши данные, курс будет открыт. Вы получите письмо и сразу сможете начать работу с учебными материалами. Онлайн-экзамен возможен через неделю после открытия доступа.\n\nЕсли есть вопросы, просто ответьте на это письмо.\n\nСпортивный привет,\nWorld Boxing Union"]];
+    $host = preg_replace('/^www\./', '', preg_replace('/[^a-z0-9.\-]/i', '', $_SERVER['HTTP_HOST'] ?? '')) ?: 'wbu-boxing.com';
+    $hdr = "From: World Boxing Union <noreply@$host>\r\nReply-To: info@wbu-boxing.com\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
+    @mail($email, '=?UTF-8?B?' . base64_encode($T[$lang][0]) . '?=', $T[$lang][1], $hdr);
+    $W = "Neue Kursanmeldung: {$C[$k][0]}\n\nName: $name\nAdresse: {$d['s']}, {$d['z']} {$d['c']}, {$d['l']}\nTelefon: {$d['t']}\nE-Mail: $email\nSprache: " . strtoupper($lang) .
+         "\n\nSportlicher Lebenslauf:\n{$d['cv']}\n\nReferenz: {$d['rn']} (" . AUS_REL[$d['rr']] . ")\nTelefon: " . ($d['rt'] ?: '–') . "\nE-Mail: " . ($d['rm'] ?: '–') .
+         "\n\nVerwendungszweck: $zw\nFreischalten nach Zahlungseingang: www.wbu-boxing.com → Schloss → Benutzer.";
+    @mail('info@wbu-boxing.com', '=?UTF-8?B?' . base64_encode("Kursanmeldung: $name – {$C[$k][0]}") . '?=', $W, $hdr);
 }
 function rightMail($email, $x, $g) {
     $lang = in_array($x['lang'] ?? '', ['de', 'en', 'es', 'fr', 'ru'], true) ? $x['lang'] : 'de';
@@ -1761,6 +1786,20 @@ case 'n_del':
     }, true);
     out(['ok' => true]);
 
+case 'a_apply':    // Ausbildung: Anmeldung zu einem Kurs mit Daten, sportlichem Lebenslauf und Referenz
+    $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? ''); if (!isset(AUS_C[$k])) fail('Unbekannter Kurs');
+    $v = (array)($in['d'] ?? []); $d = [];
+    foreach (['n' => 80, 's' => 120, 'z' => 20, 'c' => 80, 'l' => 60, 't' => 40, 'rn' => 80, 'rt' => 40, 'rm' => 120] as $f => $mx) $d[$f] = txt($v[$f] ?? '', $mx);
+    $d['cv'] = mb_substr(trim((string)($v['cv'] ?? '')), 0, 3000); $d['rr'] = max(0, min(2, (int)($v['rr'] ?? 0)));
+    $d['lang'] = in_array($v['lang'] ?? '', AUS_LANGS, true) ? $v['lang'] : 'de';
+    foreach (['n', 's', 'z', 'c', 'l', 't', 'cv', 'rn'] as $f) if ($d[$f] === '') fail('Bitte alle Pflichtfelder ausfüllen');
+    if ($d['rt'] === '' && $d['rm'] === '') fail('Bitte Telefon oder E-Mail der Referenz angeben');
+    if ($d['rm'] !== '' && !filter_var($d['rm'], FILTER_VALIDATE_EMAIL)) fail('E-Mail der Referenz ist ungültig');
+    $d['ts'] = time(); $em = $me['email'];
+    withClubs(function (&$c) use ($em, $k, $d) { if (!isset($c[$em])) fail('Konto nicht gefunden', 404); $c[$em]['apply'][$k] = $d; if (empty($c[$em]['tel'])) $c[$em]['tel'] = $d['t']; }, true);
+    ausMailApply($em, $d, $k);
+    out(['ok' => true]);
+
 case 'a_me':       // Ausbildung: Status aller Kurse für das eingeloggte Konto
     $me = needLogin($in['tok'] ?? ''); $raw = ausAcc($me['email']) ?: [];
     $S = []; foreach (AUS_C as $k => $cf) $S[$k] = ausState($me, $raw, $k);
@@ -1894,7 +1933,7 @@ case 'u_del':      // Super-User: Benutzerkonto löschen
         foreach ($c as $e => $x) { if ($e === '__veranstalter__') continue;
             $rt = array_values((array)($x['rights'] ?? [])); if (($x['news'] ?? '') === 'ok') array_unshift($rt, 'news');
             $L[] = ['email' => $e, 'name' => (string)($x['trainer'] ?? ''), 'club' => (string)($x['club'] ?? ''), 'tel' => (string)($x['tel'] ?? ''), 'rolle' => (string)($x['rolle'] ?? 'club'),
-                    'created' => (int)($x['created'] ?? 0), 'rights' => $rt, 'newsReq' => ($x['news'] ?? '') === 'req', 'blocked' => !empty($x['blocked']), 'passed' => (object)($x['passed'] ?? []), 'main' => isMainSuper($e), 'lang' => (string)($x['lang'] ?? '')]; }
+                    'created' => (int)($x['created'] ?? 0), 'rights' => $rt, 'newsReq' => ($x['news'] ?? '') === 'req', 'blocked' => !empty($x['blocked']), 'passed' => (object)($x['passed'] ?? []), 'main' => isMainSuper($e), 'lang' => (string)($x['lang'] ?? ''), 'apply' => (object)($x['apply'] ?? [])]; }
         usort($L, function ($p, $q) { return $q['created'] <=> $p['created']; });
         return $L;
     }, $a === 'u_set' || $a === 'u_del');
