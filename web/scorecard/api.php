@@ -1825,7 +1825,9 @@ case 'a_submit':   // Prüfung abgeben – Auswertung nur auf dem Server
         $x['aus'][$k] = $a; return $a;
     }, true);
     $out = ['ok' => true, 'score' => $ok, 'of' => count($Q), 'pass' => $pass, 'next' => $pass ? 0 : (int)($r['lock'] ?? 0)];
-    if ($sup) $out['key'] = array_map(function ($q) { return (int)$q['r']; }, $Q);   // nur Super-User sieht die Lösungen
+    // Auswertung: nur die eigene Antwort und ob sie richtig/falsch war – die richtige Lösung wird nie gezeigt
+    $out['mine'] = array_map(function ($i) use ($ans) { return isset($ans[$i]) ? (int)$ans[$i] : -1; }, array_keys($Q));
+    $out['right'] = array_map(function ($q, $i) use ($ans) { return isset($ans[$i]) && (int)$ans[$i] === (int)$q['r']; }, $Q, array_keys($Q));
     out($out);
 
 case 'a_cert':     // Daten für die Urkunde (nur nach bestandener Prüfung)
