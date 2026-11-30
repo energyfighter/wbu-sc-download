@@ -685,10 +685,10 @@ function ausState($me, $raw, $k) {
             'examFrom' => $sup ? 0 : $from, 'examOpen' => $acc && ($sup || ($since && time() >= $from)) && empty($a['passed']) || ($sup && $acc)];
 }
 /** Übersetzung per Claude (KI-Schlüssel steht nur in config.php auf dem Server) */
-function ausAI($prompt, $maxTok = 8000) {
+function ausAI($prompt, $maxTok = 16000) {
     global $CFG; $akey = is_array($CFG) ? (string)($CFG['anthropic_key'] ?? '') : '';
     if ($akey === '') fail('KI-Schlüssel fehlt auf dem Server (config.php: anthropic_key)', 503);
-    @set_time_limit(180);
+    @set_time_limit(600);
     $c = curl_init('https://api.anthropic.com/v1/messages');
     curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 160,
         CURLOPT_POSTFIELDS => json_encode(['model' => 'claude-haiku-5-5', 'max_tokens' => $maxTok, 'messages' => [['role' => 'user', 'content' => $prompt]]]),
@@ -723,6 +723,14 @@ function ausMat($f, $lang, &$missing) {
     }
     return $B;
 }
+/** Liste übersetzen; passt die Anzahl nicht, wird das Paket halbiert und einzeln übersetzt */
+function ausTrList($lang, $parts, $extra = '') {
+    $res = ausAI(ausTrPrompt($lang, json_encode($parts, JSON_UNESCAPED_UNICODE)) . $extra);
+    if (is_array($res) && count($res) === count($parts)) return $res;
+    if (count($parts) === 1) { $one = ausAI(ausTrPrompt($lang, json_encode($parts, JSON_UNESCAPED_UNICODE)) . $extra); return (is_array($one) && count($one) === 1) ? $one : $parts; }
+    $h = intdiv(count($parts), 2);
+    return array_merge(ausTrList($lang, array_slice($parts, 0, $h), $extra), ausTrList($lang, array_slice($parts, $h), $extra));
+}
 /** nächstes fehlendes Paket übersetzen */
 function ausTrNext($f, $lang) {
     $B = ausBundle()['mat'][$f] ?? null; if (!is_array($B) || $lang === 'de') return 0;
@@ -733,8 +741,7 @@ function ausTrNext($f, $lang) {
         if (isset($tr[$i])) continue;
         if ($done) { $left++; continue; }
         $parts = array_map('ausPart', array_slice($B, $i * AUS_CHUNK, AUS_CHUNK));
-        $res = ausAI(ausTrPrompt($lang, json_encode($parts, JSON_UNESCAPED_UNICODE)));
-        if (!is_array($res) || count($res) !== count($parts)) { flock($fh, LOCK_UN); fail('Übersetzung unvollständig – bitte erneut versuchen', 502); }
+        $res = ausTrList($lang, $parts);
         $tr[$i] = $res; $done = true;
         file_put_contents($file, json_encode($tr, JSON_UNESCAPED_UNICODE));
     }
@@ -762,8 +769,7 @@ function ausTrQ($k, $lang) {
     for ($i = 0; $i < $n; $i++) {
         if (isset($tr[$i])) continue; if ($done) { $left++; continue; }
         $parts = array_map(function ($q) { return [$q['q'], $q['o']]; }, array_slice($Q, $i * AUS_CHUNK, AUS_CHUNK));
-        $res = ausAI(ausTrPrompt($lang, json_encode($parts, JSON_UNESCAPED_UNICODE)) . "\n(Each element is [question, [answer a, b, c, d]] – keep the answer order exactly.)");
-        if (!is_array($res) || count($res) !== count($parts)) fail('Übersetzung unvollständig – bitte erneut versuchen', 502);
+        $res = ausTrList($lang, $parts, "\n(Each element is [question, [answer a, b, c, d]] – keep the answer order exactly.)");
         $tr[$i] = $res; $done = true; file_put_contents($file, json_encode($tr, JSON_UNESCAPED_UNICODE));
     }
     return $left;
