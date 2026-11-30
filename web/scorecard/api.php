@@ -663,9 +663,9 @@ function regMails($email, $in) {
 // Freischaltung eines Rechts: E-Mail an den Benutzer in seiner Sprache
 // ===================== WBU Ausbildung (Online-Lehrmaterial + Prüfung) =====================
 // Das Lehrmaterial und die Lösungen liegen NUR auf dem Server (daten/ausbildung/), nie im öffentlichen GitHub.
-const AUS_C = ['off' => ['right' => 'kampfrichter', 'files' => ['off'], 'q' => 30, 'pass' => 25, 'min' => 45],
-               'boxen' => ['right' => 'trainer', 'files' => ['b_t1', 'b_t2', 'b_t3'], 'q' => 60, 'pass' => 50, 'min' => 90],
-               'k1' => ['right' => 'trainer', 'files' => ['b_t1', 'b_t2', 'b_t3', 'k1_lehr', 'k1_regel'], 'q' => 90, 'pass' => 75, 'min' => 120]];
+const AUS_C = ['off' => ['right' => 'kampfrichter', 'files' => ['off', 'wbu_rules'], 'q' => 30, 'pass' => 25, 'min' => 45],
+               'boxen' => ['right' => 'trainer', 'files' => ['b_t1', 'b_t2', 'b_t3', 'wbu_rules'], 'q' => 60, 'pass' => 50, 'min' => 90],
+               'k1' => ['right' => 'trainer', 'files' => ['b_t1', 'b_t2', 'b_t3', 'k1_lehr', 'k1_regel', 'wbu_rules'], 'q' => 90, 'pass' => 75, 'min' => 120]];
 const AUS_LANGS = ['de', 'en', 'es', 'fr', 'ru'];
 const AUS_CHUNK = 22;      // Blöcke je Übersetzungs-Paket
 const AUS_WEEK = 604800;
@@ -700,9 +700,10 @@ function ausAI($prompt, $maxTok = 16000) {
     $a = strpos($t, '['); $e = strrpos($t, ']');
     return $a !== false && $e > $a ? json_decode(substr($t, $a, $e - $a + 1), true) : null;
 }
-const AUS_LN = ['en' => 'English', 'es' => 'Spanish', 'fr' => 'French', 'ru' => 'Russian'];
-function ausTrPrompt($lang, $json) {
-    return "Translate the following German training material of the World Boxing Union (boxing / K1 kickboxing coach and officials education) into " . AUS_LN[$lang] . ".\n"
+const AUS_LN = ['de' => 'German', 'en' => 'English', 'es' => 'Spanish', 'fr' => 'French', 'ru' => 'Russian'];
+function ausSrc($f) { return (string)(ausBundle()['src'][$f] ?? (strpos($f, 'q_') === 0 ? 'de' : 'de')); }
+function ausTrPrompt($lang, $json, $src = 'de') {
+    return "Translate the following " . AUS_LN[$src] . " training material of the World Boxing Union (boxing / K1 kickboxing coach and officials education) into " . AUS_LN[$lang] . ".\n"
         . "Rules: Keep the JSON structure exactly – a JSON array with the same number of elements in the same order; strings stay strings, nested arrays (table rows) keep the same number of cells. "
         . "Use correct professional boxing terminology. Keep numbering (1.1, 2.3 …), names, abbreviations (WBU, KO, TKO, RTD, UD, SD, MD, sRPE, HRV, CMJ …) and units. Translate everything else completely and naturally. "
         . "Reply with ONLY the JSON array.\n\n" . $json;
@@ -732,28 +733,28 @@ function ausTrOpen($n, $m) { $o = []; for ($i = 0; $i * AUS_CH < $n; $i++) for (
 /** Lehrmaterial in Sprache: übersetzte Blöcke + Rest deutsch; $missing = offene Abschnitte */
 function ausMat($f, $lang, &$missing, &$open = null) {
     $B = ausBundle()['mat'][$f] ?? null; if (!is_array($B)) fail('Lehrmaterial noch nicht hochgeladen', 404);
-    $missing = 0; $open = []; if ($lang === 'de') return $B;
+    $missing = 0; $open = []; if ($lang === ausSrc($f)) return $B;
     $m = ausTrMap($f, $lang);
     foreach ($B as $k => $b) if (array_key_exists($k, $m) || array_key_exists((string)$k, $m)) $B[$k] = ausPut($b, $m[$k] ?? $m[(string)$k]);
     $open = ausTrOpen(count(ausBundle()['mat'][$f]), $m); $missing = count($open);
     return $B;
 }
 /** Liste übersetzen; passt die Anzahl nicht, wird halbiert */
-function ausTrList($lang, $parts, $extra = '') {
-    $res = ausAI(ausTrPrompt($lang, json_encode($parts, JSON_UNESCAPED_UNICODE)) . $extra);
+function ausTrList($lang, $parts, $extra = '', $src = 'de') {
+    $res = ausAI(ausTrPrompt($lang, json_encode($parts, JSON_UNESCAPED_UNICODE), $src) . $extra);
     if (is_array($res) && count($res) === count($parts)) return $res;
     if (count($parts) === 1) return $parts;
     $h = intdiv(count($parts), 2);
-    return array_merge(ausTrList($lang, array_slice($parts, 0, $h), $extra), ausTrList($lang, array_slice($parts, $h), $extra));
+    return array_merge(ausTrList($lang, array_slice($parts, 0, $h), $extra, $src), ausTrList($lang, array_slice($parts, $h), $extra, $src));
 }
 /** einen Abschnitt übersetzen ($i = Nummer, null = erster offener); Rückgabe: noch offene Abschnitte */
 function ausTrNext($f, $lang, $i = null) {
-    $B = ausBundle()['mat'][$f] ?? null; if (!is_array($B) || $lang === 'de') return 0;
+    $B = ausBundle()['mat'][$f] ?? null; if (!is_array($B) || $lang === ausSrc($f)) return 0;
     $m = ausTrMap($f, $lang); $open = ausTrOpen(count($B), $m);
     if ($i === null) $i = $open[0] ?? null;
     if ($i === null || !in_array((int)$i, $open, true)) return count($open);
     $parts = array_map('ausPart', array_slice($B, $i * AUS_CH, AUS_CH));
-    $res = ausTrList($lang, $parts); $add = [];
+    $res = ausTrList($lang, $parts, '', ausSrc($f)); $add = [];
     foreach ($res as $j => $v) $add[$i * AUS_CH + $j] = $v;
     ausTrSave($f, $lang, $add);
     return max(0, count($open) - 1);
@@ -1817,15 +1818,26 @@ case 'a_upload':   // Super-User: Lehrmaterial-Paket (Text, Abbildungen, Fragen 
     $me = needLogin($in['tok'] ?? ''); if (!isSuper($me)) fail('Nur für die WBU', 403);
     $b = $in['bundle'] ?? null;
     if (!is_array($b) || empty($b['mat']) || empty($b['q'])) fail('Paket ungültig', 400);
+    $old = ausBundle(); foreach ((array)($old['mat'] ?? []) as $f => $x) if (!isset($b['mat'][$f])) { $b['mat'][$f] = $x; if (isset($old['src'][$f])) $b['src'][$f] = $old['src'][$f]; }
     file_put_contents(ausDir() . '/bundle.json', json_encode($b, JSON_UNESCAPED_UNICODE));
-    if (!empty($in['reset'])) foreach (glob(ausDir() . '/tr*_*.json') as $f) @unlink($f);
+    if (!empty($in['reset'])) foreach (glob(ausDir() . '/tr*_*.json') as $f) if (strpos(basename($f), 'wbu_rules') === false) @unlink($f);
     out(['ok' => true, 'files' => count($b['mat']), 'q' => array_map('count', $b['q'])]);
+
+case 'a_addmat':   // Super-User: einen Lehrmaterial-Teil hinzufügen/ersetzen (z. B. WBU-Regelwerk von „Rules & Fees“)
+    $me = needLogin($in['tok'] ?? ''); if (!isSuper($me)) fail('Nur für die WBU', 403);
+    $f = preg_replace('/[^a-z0-9_]/', '', (string)($in['f'] ?? '')); $bl = $in['blocks'] ?? null; $src = in_array($in['src'] ?? '', AUS_LANGS, true) ? $in['src'] : 'de';
+    if ($f === '' || !is_array($bl) || !$bl) fail('Teil ungültig', 400);
+    $b = ausBundle(); $b['mat'][$f] = array_values($bl); $b['src'][$f] = $src;
+    file_put_contents(ausDir() . '/bundle.json', json_encode($b, JSON_UNESCAPED_UNICODE));
+    foreach (glob(ausDir() . '/tr*_' . $f . '_*.json') as $x) @unlink($x);
+    out(['ok' => true, 'f' => $f, 'n' => count($bl)]);
 
 case 'a_trstat':   // Super-User: Stand der Übersetzungen
     $me = needLogin($in['tok'] ?? ''); if (!isSuper($me)) fail('Nur für die WBU', 403);
     $S = []; $B = ausBundle();
-    foreach (AUS_LANGS as $l) { if ($l === 'de') continue;
-        foreach (array_keys($B['mat'] ?? []) as $f) { $m = 0; $o = []; ausMat($f, $l, $m, $o); $S[$l][$f] = $o; }
+    foreach (AUS_LANGS as $l) {
+        foreach (array_keys($B['mat'] ?? []) as $f) { if ($l === ausSrc($f)) continue; $m = 0; $o = []; ausMat($f, $l, $m, $o); $S[$l][$f] = $o; }
+        if ($l === 'de') continue;
         foreach (array_keys($B['q'] ?? []) as $k) { $m = 0; $o = []; ausQuestions($k, $l, $m, $o); $S[$l]['q_' . $k] = $o; } }
     out(['ok' => true, 's' => $S]);
 
