@@ -1627,6 +1627,9 @@ case 'u_del':      // Super-User: Benutzerkonto löschen
                 if (in_array('news', $new, true)) $x['news'] = 'ok'; elseif (($x['news'] ?? '') === 'ok') unset($x['news']);
                 $x['rights'] = array_values(array_diff($new, ['news']));
             }
+            if (isset($in['passed']) && is_array($in['passed'])) {   // Ausbildung bestanden (später automatisch nach der Prüfung)
+                foreach (['trainer', 'kampfrichter'] as $k) if (array_key_exists($k, $in['passed'])) { if (!empty($in['passed'][$k])) $x['passed'][$k] = time(); else unset($x['passed'][$k]); }
+            }
             if (isset($in['rolle']) && in_array($in['rolle'], ['club', 'trainer', 'einzel', 'veranstalter', 'sup', 'ref', 'sonst'], true)) $x['rolle'] = $in['rolle'];
             if (isset($in['blocked'])) { if (isMainSuper($em)) fail('Der Haupt-Super-User kann nicht gesperrt werden', 403); $x['blocked'] = !empty($in['blocked']); if ($x['blocked']) $x['tok'] = []; }
             unset($x);
@@ -1635,7 +1638,7 @@ case 'u_del':      // Super-User: Benutzerkonto löschen
         foreach ($c as $e => $x) { if ($e === '__veranstalter__') continue;
             $rt = array_values((array)($x['rights'] ?? [])); if (($x['news'] ?? '') === 'ok') array_unshift($rt, 'news');
             $L[] = ['email' => $e, 'name' => (string)($x['trainer'] ?? ''), 'club' => (string)($x['club'] ?? ''), 'tel' => (string)($x['tel'] ?? ''), 'rolle' => (string)($x['rolle'] ?? 'club'),
-                    'created' => (int)($x['created'] ?? 0), 'rights' => $rt, 'newsReq' => ($x['news'] ?? '') === 'req', 'blocked' => !empty($x['blocked']), 'main' => isMainSuper($e), 'lang' => (string)($x['lang'] ?? '')]; }
+                    'created' => (int)($x['created'] ?? 0), 'rights' => $rt, 'newsReq' => ($x['news'] ?? '') === 'req', 'blocked' => !empty($x['blocked']), 'passed' => (object)($x['passed'] ?? []), 'main' => isMainSuper($e), 'lang' => (string)($x['lang'] ?? '')]; }
         usort($L, function ($p, $q) { return $q['created'] <=> $p['created']; });
         return $L;
     }, $a === 'u_set' || $a === 'u_del');

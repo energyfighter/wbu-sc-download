@@ -585,11 +585,14 @@ function adUsersRows(){const L=AD.users||[],q=(AD.uq||'').toLowerCase(),seen=AD.
    <div><small>${e} · ${nEsc(u.tel||'–')} · registriert ${d}${u.lang?' · '+nEsc(u.lang.toUpperCase()):''}</small></div>
    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">Rolle: <select onchange="uSet('${e}',{rolle:this.value})" style="width:auto">${Object.entries(U_ROLLE).map(([k,v])=>`<option value="${k}" ${u.rolle===k?'selected':''}>${v}</option>`).join('')}</select></div>
    <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${U_R.map(([k,v])=>{const on=u.rights.includes(k);
-     return `<button onclick="uRight('${e}','${k}',${on?0:1})" style="width:auto;padding:8px 12px;border-radius:10px;font-weight:800;cursor:pointer;border:2px solid ${on?'#1e8e3e':'#000'};background:${on?'#1e8e3e':'#fff'};color:${on?'#fff':'#000'}">${on?'✓ '+v+' – freigeschaltet':'Freischalten: '+v}${k==='news'&&u.newsReq&&!on?' (angefragt)':''}</button>`}).join('')}</div>
+     const ps=(u.passed||{})[k];
+     if(ps)return `<span style="display:inline-flex;gap:6px;align-items:center;padding:8px 12px;border-radius:10px;font-weight:800;background:#0b6b2a;color:#fff;border:2px solid #0b6b2a">🎓 ${v.replace('Ausbildung','Ausbildung')} – bestanden <small style="font-weight:600">(${new Date(ps*1000).toLocaleDateString('de-DE')})</small> <a href="#" onclick="if(confirm('„bestanden“ wieder entfernen?'))uPass('${e}','${k}',0);return false" style="color:#fff;text-decoration:underline;font-weight:600;font-size:12px">rückgängig</a></span>`;
+     return `<button onclick="uRight('${e}','${k}',${on?0:1})" style="width:auto;padding:8px 12px;border-radius:10px;font-weight:800;cursor:pointer;border:2px solid ${on?'#1e8e3e':'#000'};background:${on?'#1e8e3e':'#fff'};color:${on?'#fff':'#000'}">${on?'✓ '+v+' – freigeschaltet':'Freischalten: '+v}${k==='news'&&u.newsReq&&!on?' (angefragt)':''}</button>${on&&k!=='news'?`<button class="b2" style="width:auto;padding:6px 10px" onclick="if(confirm('${v} als bestanden eintragen?'))uPass('${e}','${k}',1)">🎓 als bestanden eintragen</button>`:''}`}).join('')}</div>
    ${u.main?'':`<div style="margin-top:8px"><button class="b2" onclick="uDel('${e}','${nEsc(u.name||u.email)}')" style="color:#c62828;border-color:#c62828">🗑 Benutzer löschen</button></div>`}
   </div>`}).join('')}
 async function uDel(email,name){if(!confirm('Benutzer „'+name+'“ löschen?'))return;if(!confirm('Letzte Bestätigung: Konto '+email+' wirklich endgültig löschen?'))return;
  try{const j=await nApi('u_del',{tok:adTok(),email});AD.users=j.users;const b=document.getElementById('uBox');if(b)b.innerHTML=adUsersHtml()}catch(e){alert(e.message||e)}}
+function uPass(email,k,on){uSet(email,{passed:{[k]:on}})}
 async function uSet(email,data){try{const j=await nApi('u_set',Object.assign({tok:adTok(),email},data));AD.users=j.users;const b=document.getElementById('uList');if(b)b.innerHTML=adUsersRows()}catch(e){alert(e.message||e);adDraw()}}
 function uRight(email,k,on){const u=(AD.users||[]).find(x=>x.email===email);if(!u)return;let r=u.rights.filter(x=>x!==k);if(on)r.push(k);
   uSet(email,{rights:r})}
