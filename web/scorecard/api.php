@@ -1793,7 +1793,20 @@ case 'a_q':        // Prüfungsfragen (ohne Lösungen) – erst wenn die Prüfun
     $st = ausState($me, ausAcc($me['email']) ?: [], $k);
     if (!$st['examOpen']) fail('Die Prüfung ist noch nicht freigeschaltet', 403);
     $miss = 0; $op = []; $Q = ausQuestions($k, $lang, $miss, $op);
-    out(['ok' => true, 'q' => $Q, 'missing' => $miss, 'open' => $op, 'pass' => AUS_C[$k]['pass'], 'min' => AUS_C[$k]['min']]);
+    // laufender Versuch: bereits gegebene Antworten bleiben fest (nach Neuladen geht es bei der nächsten Frage weiter)
+    $done = withClubs(function (&$c) use ($me, $k) { $x = &$c[$me['email']]; if (empty($x['aus'][$k]['cur'])) $x['aus'][$k]['cur'] = ['start' => time(), 'ans' => []]; return count($x['aus'][$k]['cur']['ans']); }, true);
+    out(['ok' => true, 'q' => $Q, 'missing' => $miss, 'open' => $op, 'done' => $done, 'pass' => AUS_C[$k]['pass'], 'min' => AUS_C[$k]['min']]);
+
+case 'a_ans':      // eine Antwort abgeben – nur der Reihe nach, nicht änderbar
+    $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? ''); $i = (int)($in['i'] ?? -1); $v = (int)($in['v'] ?? -1);
+    if (!ausHas($me, $k)) fail('Nicht freigeschaltet', 403);
+    $n = count(ausBundle()['q'][$k] ?? []);
+    $r = withClubs(function (&$c) use ($me, $k, $i, $v, $n) { $x = &$c[$me['email']]; $cur = &$x['aus'][$k]['cur'];
+        if (empty($cur)) fail('Kein laufender Prüfungsversuch', 409);
+        if ($i !== count($cur['ans']) || $i >= $n || $v < 0 || $v > 3) fail('Diese Frage ist bereits beantwortet', 409);
+        $cur['ans'][] = $v; return count($cur['ans']); }, true);
+    out(['ok' => true, 'done' => $r]);
+
 
 case 'a_submit':   // Prüfung abgeben – Auswertung nur auf dem Server
     $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? '');
@@ -1801,12 +1814,12 @@ case 'a_submit':   // Prüfung abgeben – Auswertung nur auf dem Server
     $Q = ausBundle()['q'][$k] ?? null; if (!is_array($Q)) fail('Prüfung fehlt', 404);
     $sup = isSuper($me);
     if (!ausState($me, ausAcc($me['email']) ?: [], $k)['examOpen']) fail('Die Prüfung ist noch nicht freigeschaltet', 403);
-    $ans = (array)($in['ans'] ?? []); $ok = 0;
+    $ans = (array)((ausAcc($me['email'])['aus'][$k]['cur']['ans']) ?? []); $ok = 0;
     foreach ($Q as $i => $q) if (isset($ans[$i]) && (int)$ans[$i] === (int)$q['r']) $ok++;
     $pass = $ok >= AUS_C[$k]['pass'];
     $r = withClubs(function (&$c) use ($me, $k, $ok, $pass, $sup) {
         $x = &$c[$me['email']]; $a = (array)($x['aus'][$k] ?? []);
-        $a['tries'] = (int)($a['tries'] ?? 0) + 1; $a['score'] = $ok; $a['last'] = time();
+        $a['tries'] = (int)($a['tries'] ?? 0) + 1; $a['score'] = $ok; $a['last'] = time(); unset($a['cur']);
         if ($pass) { $a['passed'] = $a['passed'] ?? time(); $a['cert'] = $a['cert'] ?? ($sup ? 'MUSTER' : ausCertNo()); $x['passed'][AUS_C[$k]['right']] = $x['passed'][AUS_C[$k]['right']] ?? time(); unset($a['lock']); }
         elseif (!$sup) { $a['lock'] = time() + AUS_WEEK; }
         $x['aus'][$k] = $a; return $a;

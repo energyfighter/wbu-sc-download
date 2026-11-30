@@ -1,16 +1,16 @@
 {
-  "version": 272,
+  "version": 273,
   "files": {
     "scorecard/.htaccess": "96b8fc7d3f450d3444632a9becc16bd657f52bc982dea84a4fedad96971fc47d",
-    "scorecard/api.php": "948b4e66f0d865afcd85c3a62a10cc79ea0a826ce13e78b32b9a424f9eed1614",
+    "scorecard/api.php": "a31afde1929e3f573a9550a65b49aa2aa25e9d7a89d56e041a2b3f2336976d73",
     "scorecard/icon-192.png": "0ea170ce544071f69d5b498a9c5d7e2d8d12974661aea422b140db7709795565",
-    "scorecard/index.html": "25f59ddcbdea39ca1ed1647ec3468044bc8c0f1cd6a440987ff0adc396ae71c1",
+    "scorecard/index.html": "e1329d7f367c9358b942ef68ca6a831dcfeea6e788cc0d78110ea5f27270b6f5",
     "scorecard/manifest.json": "438d2e367506560fbb6d9d50b69e794733c1d3336461e9db8fe50bab9aee17f8",
     "scorecard/update.php": "143710129c345fbcf0fbd2c34a7d97c27847cccd8ff8580e1686cd29b57810f8",
     "scorecard/fonts/wbu-b.ttf": "522e113fcc11d3cdd4feb7e5d0b5e5f7bac1ce6fe9b64d0e1d02bb82be238fc3",
     "scorecard/fonts/wbu-r.ttf": "589f938be75eec2400ee3d78f674c60f7589499508c4d119f2ee0f01ddf605c8",
     "veranstalter/.htaccess": "96b8fc7d3f450d3444632a9becc16bd657f52bc982dea84a4fedad96971fc47d",
-    "veranstalter/index.html": "7526d899b24e2e7c8af1cab649d7bc275b014e31c75d9837ee2ad3dfc0c5fcb0",
+    "veranstalter/index.html": "f1a69344383deff8243290936371484c9b3c5f45198c22250c745f02d264d3e2",
     "veranstalter/pdf.min.js": "9fab0c910bf1484835c5c2aeb68f7eb3dfce7f9eb435a004526c5af86d70890c",
     "veranstalter/pdf.worker.min.js": "bc0d1b88ea0b66196b1d36a58ac243c6d92adfe725624e2a9fdd381bdf8ef434",
     "veranstalter/docs/Ablaufplan-WBU-2027.pdf": "6c3b939cdb704f45dd8a46dbd4df184ff6322595180b8d2dbf6418a2fe888ba3",
@@ -259,7 +259,7 @@
     "veranstalter/docs/praes-ru-46.jpg": "3018852300757730abada273035008f5b22132e8489aaab56852aeab0c72b3da",
     "veranstalter/docs/praes-ru-47.jpg": "699187c2f9f02d498b56c8bf7b75d3383e1887526d864755d953b0fd3e592b72",
     "anmeldung/.htaccess": "96b8fc7d3f450d3444632a9becc16bd657f52bc982dea84a4fedad96971fc47d",
-    "anmeldung/index.html": "b5bddc27fb551c35b548eab5efd600e7f5149f52800e6d210432e45b44f803b7",
+    "anmeldung/index.html": "19b61eabd82d491362b883b4617811becd30b71858ac0eff3f8a1d6a880be2de",
     "live/.htaccess": "96b8fc7d3f450d3444632a9becc16bd657f52bc982dea84a4fedad96971fc47d",
     "live/index.html": "2e44583de24171e57e99277216ed89eb175c438d9b60c60d4bbe32b09e240274",
     "results/.htaccess": "96b8fc7d3f450d3444632a9becc16bd657f52bc982dea84a4fedad96971fc47d",
@@ -289,7 +289,7 @@
     "coin/games.html": "dc3976c0d261277ea7166536b80ab53fa81668e1869ce864e83493fbb4b98353",
     "coin/index.html": "543e24ecb5297511e1a6321822e9f2daf9dafcf42e3cb4b8199319f5ea8d982a",
     "ausbildung/.htaccess": "96b8fc7d3f450d3444632a9becc16bd657f52bc982dea84a4fedad96971fc47d",
-    "ausbildung/index.html": "89a8fc50e6a8d3546855ac9fdbdecdb8e7d9170c09d1609f0bd7b0d7fc295873",
+    "ausbildung/index.html": "d3837ad527e46b199795651ee276e8963c3d17d96ea0a9ecaab4389946552d81",
     "index.html": "64d008f70034006e2daa06e406318681769c6e64a772db284b1ffc5830a98e46",
     "datenschutz.html": "5e89241c94c17008f2cc2bc1d55d62ebff5bf511f7ef05bfd3083cc585ec8515"
   }
