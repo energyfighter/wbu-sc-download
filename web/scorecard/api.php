@@ -710,69 +710,73 @@ function ausTrPrompt($lang, $json) {
 /** Text-Teile eines Blocks (für die Übersetzung) */
 function ausPart($b) { return ($b['t'] === 'table') ? $b['x'] : (($b['t'] === 'img') ? (string)($b['cap'] ?? '') : (string)$b['x']); }
 function ausPut($b, $v) { if ($b['t'] === 'table') { if (is_array($v) && count($v) === count($b['x'])) $b['x'] = $v; } elseif ($b['t'] === 'img') $b['cap'] = (string)$v; else $b['x'] = (string)$v; return $b; }
-function ausTrFile($f, $lang) { return ausDir() . '/tr_' . preg_replace('/[^a-z0-9_]/', '', $f) . '_' . $lang . '.json'; }
-/** Lehrmaterial in Sprache: fertig übersetzte Pakete + Rest deutsch; $missing = noch offene Pakete */
-function ausMat($f, $lang, &$missing) {
+function ausTrFile($f, $lang) { return ausDir() . '/tr2_' . preg_replace('/[^a-z0-9_]/', '', $f) . '_' . $lang . '.json'; }
+const AUS_CH = 8;   // Blöcke je Übersetzungs-Abschnitt (klein = schnell, viele parallel)
+/** Übersetzungen eines Teils: Karte Block-Nr -> Übersetzung (alte Paket-Dateien werden übernommen) */
+function ausTrMap($f, $lang) {
+    $m = json_decode((string)@file_get_contents(ausTrFile($f, $lang)), true);
+    if (!is_array($m)) { $m = [];
+        $old = json_decode((string)@file_get_contents(ausDir() . '/tr_' . preg_replace('/[^a-z0-9_]/', '', $f) . '_' . $lang . '.json'), true);
+        if (is_array($old)) foreach ($old as $ci => $arr) if (is_array($arr)) foreach ($arr as $j => $v) $m[(int)$ci * AUS_CHUNK + (int)$j] = $v;
+        if ($m) file_put_contents(ausTrFile($f, $lang), json_encode($m, JSON_UNESCAPED_UNICODE)); }
+    return $m;
+}
+function ausTrSave($f, $lang, $add) {
+    $file = ausTrFile($f, $lang); $fh = fopen($file . '.lock', 'c'); flock($fh, LOCK_EX);
+    $m = json_decode((string)@file_get_contents($file), true) ?: [];
+    foreach ($add as $k => $v) $m[$k] = $v;
+    file_put_contents($file, json_encode($m, JSON_UNESCAPED_UNICODE)); flock($fh, LOCK_UN); fclose($fh);
+}
+/** offene Abschnitte (Nummern) */
+function ausTrOpen($n, $m) { $o = []; for ($i = 0; $i * AUS_CH < $n; $i++) for ($k = $i * AUS_CH; $k < min($n, ($i + 1) * AUS_CH); $k++) if (!array_key_exists($k, $m) && !array_key_exists((string)$k, $m)) { $o[] = $i; break; } return $o; }
+/** Lehrmaterial in Sprache: übersetzte Blöcke + Rest deutsch; $missing = offene Abschnitte */
+function ausMat($f, $lang, &$missing, &$open = null) {
     $B = ausBundle()['mat'][$f] ?? null; if (!is_array($B)) fail('Lehrmaterial noch nicht hochgeladen', 404);
-    $missing = 0; if ($lang === 'de') return $B;
-    $tr = json_decode((string)@file_get_contents(ausTrFile($f, $lang)), true) ?: [];
-    $n = (int)ceil(count($B) / AUS_CHUNK);
-    for ($i = 0; $i < $n; $i++) {
-        if (!isset($tr[$i]) || !is_array($tr[$i])) { $missing++; continue; }
-        for ($j = 0; $j < AUS_CHUNK; $j++) { $k = $i * AUS_CHUNK + $j; if (!isset($B[$k])) break; if (array_key_exists($j, $tr[$i])) $B[$k] = ausPut($B[$k], $tr[$i][$j]); }
-    }
+    $missing = 0; $open = []; if ($lang === 'de') return $B;
+    $m = ausTrMap($f, $lang);
+    foreach ($B as $k => $b) if (array_key_exists($k, $m) || array_key_exists((string)$k, $m)) $B[$k] = ausPut($b, $m[$k] ?? $m[(string)$k]);
+    $open = ausTrOpen(count(ausBundle()['mat'][$f]), $m); $missing = count($open);
     return $B;
 }
-/** Liste übersetzen; passt die Anzahl nicht, wird das Paket halbiert und einzeln übersetzt */
+/** Liste übersetzen; passt die Anzahl nicht, wird halbiert */
 function ausTrList($lang, $parts, $extra = '') {
     $res = ausAI(ausTrPrompt($lang, json_encode($parts, JSON_UNESCAPED_UNICODE)) . $extra);
     if (is_array($res) && count($res) === count($parts)) return $res;
-    if (count($parts) === 1) { $one = ausAI(ausTrPrompt($lang, json_encode($parts, JSON_UNESCAPED_UNICODE)) . $extra); return (is_array($one) && count($one) === 1) ? $one : $parts; }
+    if (count($parts) === 1) return $parts;
     $h = intdiv(count($parts), 2);
     return array_merge(ausTrList($lang, array_slice($parts, 0, $h), $extra), ausTrList($lang, array_slice($parts, $h), $extra));
 }
-/** nächstes fehlendes Paket übersetzen */
-function ausTrNext($f, $lang) {
+/** einen Abschnitt übersetzen ($i = Nummer, null = erster offener); Rückgabe: noch offene Abschnitte */
+function ausTrNext($f, $lang, $i = null) {
     $B = ausBundle()['mat'][$f] ?? null; if (!is_array($B) || $lang === 'de') return 0;
-    $file = ausTrFile($f, $lang); $fh = fopen($file . '.lock', 'c'); flock($fh, LOCK_EX);
-    $tr = json_decode((string)@file_get_contents($file), true) ?: [];
-    $n = (int)ceil(count($B) / AUS_CHUNK); $left = 0; $done = false;
-    for ($i = 0; $i < $n; $i++) {
-        if (isset($tr[$i])) continue;
-        if ($done) { $left++; continue; }
-        $parts = array_map('ausPart', array_slice($B, $i * AUS_CHUNK, AUS_CHUNK));
-        $res = ausTrList($lang, $parts);
-        $tr[$i] = $res; $done = true;
-        file_put_contents($file, json_encode($tr, JSON_UNESCAPED_UNICODE));
-    }
-    flock($fh, LOCK_UN); fclose($fh);
-    return $left;
+    $m = ausTrMap($f, $lang); $open = ausTrOpen(count($B), $m);
+    if ($i === null) $i = $open[0] ?? null;
+    if ($i === null || !in_array((int)$i, $open, true)) return count($open);
+    $parts = array_map('ausPart', array_slice($B, $i * AUS_CH, AUS_CH));
+    $res = ausTrList($lang, $parts); $add = [];
+    foreach ($res as $j => $v) $add[$i * AUS_CH + $j] = $v;
+    ausTrSave($f, $lang, $add);
+    return max(0, count($open) - 1);
 }
 /** Prüfungsfragen in Sprache (ohne Lösungen!) */
-function ausQuestions($k, $lang, &$missing) {
+function ausQuestions($k, $lang, &$missing, &$open = null) {
     $Q = ausBundle()['q'][$k] ?? null; if (!is_array($Q)) fail('Prüfung noch nicht hochgeladen', 404);
-    $missing = 0; $tr = [];
-    if ($lang !== 'de') { $tr = json_decode((string)@file_get_contents(ausTrFile('q_' . $k, $lang)), true) ?: []; }
-    $out = []; $n = (int)ceil(count($Q) / AUS_CHUNK);
-    foreach ($Q as $i => $q) {
-        $c = intdiv($i, AUS_CHUNK); $t = $tr[$c][$i % AUS_CHUNK] ?? null;
-        if ($lang !== 'de' && !is_array($t)) $t = null;
-        $out[] = ['q' => $t ? (string)$t[0] : $q['q'], 'o' => ($t && is_array($t[1]) && count($t[1]) === 4) ? $t[1] : $q['o']];
-    }
-    if ($lang !== 'de') for ($i = 0; $i < $n; $i++) if (!isset($tr[$i])) $missing++;
+    $missing = 0; $open = []; $m = $lang === 'de' ? [] : ausTrMap('q_' . $k, $lang); $out = [];
+    foreach ($Q as $i => $q) { $t = $m[$i] ?? ($m[(string)$i] ?? null);
+        $out[] = ['q' => (is_array($t) && is_string($t[0] ?? null)) ? $t[0] : $q['q'], 'o' => (is_array($t) && is_array($t[1] ?? null) && count($t[1]) === 4) ? $t[1] : $q['o']]; }
+    if ($lang !== 'de') { $open = ausTrOpen(count($Q), $m); $missing = count($open); }
     return $out;
 }
-function ausTrQ($k, $lang) {
+function ausTrQ($k, $lang, $i = null) {
     $Q = ausBundle()['q'][$k] ?? null; if (!is_array($Q) || $lang === 'de') return 0;
-    $file = ausTrFile('q_' . $k, $lang); $tr = json_decode((string)@file_get_contents($file), true) ?: [];
-    $n = (int)ceil(count($Q) / AUS_CHUNK); $left = 0; $done = false;
-    for ($i = 0; $i < $n; $i++) {
-        if (isset($tr[$i])) continue; if ($done) { $left++; continue; }
-        $parts = array_map(function ($q) { return [$q['q'], $q['o']]; }, array_slice($Q, $i * AUS_CHUNK, AUS_CHUNK));
-        $res = ausTrList($lang, $parts, "\n(Each element is [question, [answer a, b, c, d]] – keep the answer order exactly.)");
-        $tr[$i] = $res; $done = true; file_put_contents($file, json_encode($tr, JSON_UNESCAPED_UNICODE));
-    }
-    return $left;
+    $m = ausTrMap('q_' . $k, $lang); $open = ausTrOpen(count($Q), $m);
+    if ($i === null) $i = $open[0] ?? null;
+    if ($i === null || !in_array((int)$i, $open, true)) return count($open);
+    $parts = array_map(function ($q) { return [$q['q'], $q['o']]; }, array_slice($Q, $i * AUS_CH, AUS_CH));
+    $res = ausTrList($lang, $parts, "\n(Each element is [question, [answer a, b, c, d]] – keep the answer order exactly.)"); $add = [];
+    foreach ($res as $j => $v) $add[$i * AUS_CH + $j] = $v;
+    ausTrSave('q_' . $k, $lang, $add);
+    return max(0, count($open) - 1);
 }
 /** Cron: Prüfung freigeschaltet (1 Woche nach Freischaltung bzw. nach Sperre) -> E-Mail in der Sprache des Kontos */
 function ausCron() {
@@ -1759,16 +1763,16 @@ case 'a_mat':      // Lehrmaterial lesen (nur freigeschaltet) – Text kommt vom
     $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? ''); $f = (string)($in['f'] ?? '');
     $lang = in_array($in['lang'] ?? '', AUS_LANGS, true) ? $in['lang'] : 'de';
     if (!ausHas($me, $k) || !in_array($f, AUS_C[$k]['files'], true)) fail('Nicht freigeschaltet', 403);
-    $miss = 0; $B = ausMat($f, $lang, $miss);
-    out(['ok' => true, 'b' => $B, 'missing' => $miss]);
+    $miss = 0; $op = []; $B = ausMat($f, $lang, $miss, $op);
+    out(['ok' => true, 'b' => $B, 'missing' => $miss, 'open' => $op]);
 
 case 'a_tr':       // ein weiteres Übersetzungs-Paket erzeugen (wird für alle gespeichert)
     $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? ''); $f = (string)($in['f'] ?? '');
     $lang = in_array($in['lang'] ?? '', AUS_LANGS, true) ? $in['lang'] : 'de';
     if (!ausHas($me, $k)) fail('Nicht freigeschaltet', 403);
-    if ($f === 'q') { if (!isSuper($me) && !ausState($me, ausAcc($me['email']) ?: [], $k)['examOpen']) fail('Prüfung noch nicht freigeschaltet', 403); out(['ok' => true, 'left' => ausTrQ($k, $lang)]); }
+    if ($f === 'q') { if (!isSuper($me) && !ausState($me, ausAcc($me['email']) ?: [], $k)['examOpen']) fail('Prüfung noch nicht freigeschaltet', 403); out(['ok' => true, 'left' => ausTrQ($k, $lang, isset($in['i']) ? (int)$in['i'] : null)]); }
     if (!in_array($f, AUS_C[$k]['files'], true)) fail('Unbekannt', 400);
-    out(['ok' => true, 'left' => ausTrNext($f, $lang)]);
+    out(['ok' => true, 'left' => ausTrNext($f, $lang, isset($in['i']) ? (int)$in['i'] : null)]);
 
 case 'a_img':      // Abbildung im Lehrmaterial (nur freigeschaltet)
     $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? ''); $n = (string)($in['n'] ?? '');
@@ -1781,8 +1785,8 @@ case 'a_q':        // Prüfungsfragen (ohne Lösungen) – erst wenn die Prüfun
     if (!ausHas($me, $k)) fail('Nicht freigeschaltet', 403);
     $st = ausState($me, ausAcc($me['email']) ?: [], $k);
     if (!$st['examOpen']) fail('Die Prüfung ist noch nicht freigeschaltet', 403);
-    $miss = 0; $Q = ausQuestions($k, $lang, $miss);
-    out(['ok' => true, 'q' => $Q, 'missing' => $miss, 'pass' => AUS_C[$k]['pass'], 'min' => AUS_C[$k]['min']]);
+    $miss = 0; $op = []; $Q = ausQuestions($k, $lang, $miss, $op);
+    out(['ok' => true, 'q' => $Q, 'missing' => $miss, 'open' => $op, 'pass' => AUS_C[$k]['pass'], 'min' => AUS_C[$k]['min']]);
 
 case 'a_submit':   // Prüfung abgeben – Auswertung nur auf dem Server
     $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? '');
@@ -1814,15 +1818,15 @@ case 'a_upload':   // Super-User: Lehrmaterial-Paket (Text, Abbildungen, Fragen 
     $b = $in['bundle'] ?? null;
     if (!is_array($b) || empty($b['mat']) || empty($b['q'])) fail('Paket ungültig', 400);
     file_put_contents(ausDir() . '/bundle.json', json_encode($b, JSON_UNESCAPED_UNICODE));
-    if (!empty($in['reset'])) foreach (glob(ausDir() . '/tr_*.json') as $f) @unlink($f);
+    if (!empty($in['reset'])) foreach (glob(ausDir() . '/tr*_*.json') as $f) @unlink($f);
     out(['ok' => true, 'files' => count($b['mat']), 'q' => array_map('count', $b['q'])]);
 
 case 'a_trstat':   // Super-User: Stand der Übersetzungen
     $me = needLogin($in['tok'] ?? ''); if (!isSuper($me)) fail('Nur für die WBU', 403);
     $S = []; $B = ausBundle();
     foreach (AUS_LANGS as $l) { if ($l === 'de') continue;
-        foreach (array_keys($B['mat'] ?? []) as $f) { $m = 0; ausMat($f, $l, $m); $S[$l][$f] = $m; }
-        foreach (array_keys($B['q'] ?? []) as $k) { $m = 0; ausQuestions($k, $l, $m); $S[$l]['q_' . $k] = $m; } }
+        foreach (array_keys($B['mat'] ?? []) as $f) { $m = 0; $o = []; ausMat($f, $l, $m, $o); $S[$l][$f] = $o; }
+        foreach (array_keys($B['q'] ?? []) as $k) { $m = 0; $o = []; ausQuestions($k, $l, $m, $o); $S[$l]['q_' . $k] = $o; } }
     out(['ok' => true, 's' => $S]);
 
 case 'u_list':     // Super-User: alle registrierten Benutzer mit Rechten

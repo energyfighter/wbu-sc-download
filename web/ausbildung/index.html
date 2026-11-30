@@ -224,13 +224,15 @@ function home(){const ME=S.ME;
 function supTools(){return `<div class="sut"><label class="btn o">${t('upl')}<input type="file" accept=".json" hidden onchange="upl(this)"></label><button class="btn o" onclick="trAll()">${t('transall')}</button><span id="sus">${S.ME.bundle?'':t('nob')}</span></div>`}
 async function upl(inp){const f=inp.files[0];if(!f)return;const s=document.getElementById('sus');s.textContent='…';
  try{const b=JSON.parse(await f.text());const j=await api('a_upload',{bundle:b,reset:1});s.textContent=t('uplok')+' ✓';S.ME=null;setTimeout(draw,600)}catch(e){s.textContent=e.message}}
-async function trAll(){const s=document.getElementById('sus');let stop=false;
- for(let round=0;round<400&&!stop;round++){let st;try{st=(await api('a_trstat')).s}catch(e){s.textContent=e.message;return}
-  let todo=null,total=0;for(const l in st)for(const f in st[l]){total+=st[l][f];if(st[l][f]&&!todo)todo=[l,f]}
-  if(!todo){s.textContent='✓ EN · ES · FR · RU';return}
-  s.textContent=t('trans').replace('{n}',total)+' ('+todo[0].toUpperCase()+')';
-  const [l,f]=todo;const k=f.startsWith('q_')?f.slice(2):Object.keys(C).find(x=>C[x].files.includes(f));
-  try{await api('a_tr',{k,f:f.startsWith('q_')?'q':f,lang:l})}catch(e){s.textContent=e.message;await new Promise(r=>setTimeout(r,3000))}}}
+// mehrere Abschnitte gleichzeitig übersetzen (deutlich schneller)
+async function pool(jobs,n,fn){let k=0;const w=async()=>{while(k<jobs.length){const j=jobs[k++];try{await fn(j)}catch(e){}}};await Promise.all(Array.from({length:Math.min(n,jobs.length)},w))}
+const KF={off:'off',b_t1:'boxen',b_t2:'boxen',b_t3:'boxen',k1_lehr:'k1',k1_regel:'k1'};
+async function trAll(){const s=document.getElementById('sus');
+ for(let round=0;round<6;round++){let st;try{st=(await api('a_trstat')).s}catch(e){s.textContent=e.message;return}
+  const jobs=[];for(const l in st)for(const f in st[l])for(const i of st[l][f])jobs.push([l,f,i]);
+  if(!jobs.length){s.textContent='✓ EN · ES · FR · RU';return}
+  let done=0;s.textContent=t('trans').replace('{n}',jobs.length);
+  await pool(jobs,12,async([l,f,i])=>{const q=f.startsWith('q_');await api('a_tr',{k:q?f.slice(2):KF[f],f:q?'q':f,lang:l,i});done++;s.textContent=t('trans').replace('{n}',jobs.length-done)})}}
 // ---------- Lehrmaterial ----------
 const IMG={};
 function blocks(B){let h='',ul=false;const cl=()=>{if(ul){h+='</ul>';ul=false}};let n=0;
@@ -258,7 +260,9 @@ async function mat(){const c=C[S.k],names=t('mats')[S.k];
  if(S.v!=='mat'||S.part!==part||L!==lang)return;
  render(j.b,j.missing);
  // fehlende Übersetzung nach und nach holen (wird für alle gespeichert)
- let left=j.missing;while(left>0&&S.v==='mat'&&S.part===part&&L===lang){try{left=(await api('a_tr',{k:S.k,f,lang})).left;const r=await api('a_mat',{k:S.k,f,lang});if(S.v==='mat'&&S.part===part&&L===lang)render(r.b,r.missing,true)}catch(e){break}}}
+ const ok=()=>S.v==='mat'&&S.part===part&&L===lang;let n=0;
+ if(j.open&&j.open.length)await pool(j.open,6,async i=>{if(!ok())return;await api('a_tr',{k:S.k,f,lang,i});if(++n%3===0&&ok()){const r=await api('a_mat',{k:S.k,f,lang});if(ok())render(r.b,r.missing,true)}});
+ if(n&&ok()){const r=await api('a_mat',{k:S.k,f,lang});if(ok())render(r.b,r.missing,true)}}
 function render(B,missing,keep){const c=C[S.k],names=t('mats')[S.k];let i=0;const y=scrollY;
  const toc=B.filter(b=>b.t==='h1'||b.t==='h2').map(b=>({b,id:'s'+(i++)}));const nh1=toc.filter(x=>x.b.t==='h1').length;
  document.getElementById('mv').innerHTML=`${missing?`<div class="trn">⏳ ${t('trans').replace('{n}',missing)}</div>`:''}<div class="lay"><nav class="toc"><h4>${t('toc')}</h4>${toc.filter(x=>x.b.t==='h1'||nh1<3).map(x=>`<a onclick="jump('${x.id}')" style="${x.b.t==='h2'?'padding-left:18px;font-size:12px':''}">${esc(x.b.x)}</a>`).join('')}</nav>
@@ -277,7 +281,7 @@ async function exam(){const c=C[S.k],k=S.k;
    ${ps?`<p class="cg">${t('congr')}</p><p>${t('dlhint')}</p><button class="pbtn r" onclick="cert('${k}')">⬇ ${t('dlcert')}</button>`:`<p>${t('again').replace('{d}',fd(r.next||Date.now()/1000))}</p>`}</div>`+
    (r.key?S.qs.map((q,i)=>`<div class="q"><div class="qt"><b>${t('frage')} ${i+1}:</b> ${esc(q.q)}</div>${q.o.map((o,j)=>`<div class="opt ${j===r.key[i]?'ok':(S.ans[i]===j?'bad':'')}"><span class="l">${'abcd'[j]}</span><span>${esc(o)}</span></div>`).join('')}</div>`).join(''):''));return}
  if(!S.qs){wrap('…');try{const j=await api('a_q',{k,lang:L});S.qs=j.q;S.qmiss=j.missing;S.qlang=L}catch(e){wrap(`<p>${esc(e.message)}</p>`);return}
-  while(S.qmiss>0&&S.v==='exam'){wrap(`<p>⏳ ${t('trans').replace('{n}',S.qmiss)}</p>`);try{await api('a_tr',{k,f:'q',lang:L});const j=await api('a_q',{k,lang:L});S.qs=j.q;S.qmiss=j.missing}catch(e){break}}}
+  if(S.qmiss>0){wrap(`<p>⏳ ${t('trans').replace('{n}',S.qmiss)}</p>`);const op=(await api('a_q',{k,lang:L})).open||[];await pool(op,6,i=>api('a_tr',{k,f:'q',lang:L,i}));const j=await api('a_q',{k,lang:L});S.qs=j.q;S.qmiss=j.missing}}
  const qs=S.qs,n=qs.length,a=Object.keys(S.ans).length;
  if(!S.started){wrap(`<div class="qh"><h2>${t('exam')}: ${esc(t('c')[k][1])}</h2></div>
   <div class="meta"><div>${t('q')}<b>${n}</b></div><div>${t('pass')}<b>${c.pass}</b></div><div>${t('err')}<b>${n-c.pass}</b></div><div>${t('time')}<b>${c.min} Min.</b></div></div>
