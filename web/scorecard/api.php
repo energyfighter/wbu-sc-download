@@ -661,6 +661,145 @@ function regMails($email, $in) {
     @mail($email, '=?UTF-8?B?' . base64_encode($T[$lang][0]) . '?=', $T[$lang][1], $hdr);
 }
 // Freischaltung eines Rechts: E-Mail an den Benutzer in seiner Sprache
+// ===================== WBU Ausbildung (Online-Lehrmaterial + Prüfung) =====================
+// Das Lehrmaterial und die Lösungen liegen NUR auf dem Server (daten/ausbildung/), nie im öffentlichen GitHub.
+const AUS_C = ['off' => ['right' => 'kampfrichter', 'files' => ['off'], 'q' => 30, 'pass' => 25, 'min' => 45],
+               'boxen' => ['right' => 'trainer', 'files' => ['b_t1', 'b_t2', 'b_t3'], 'q' => 60, 'pass' => 50, 'min' => 90],
+               'k1' => ['right' => 'trainer', 'files' => ['b_t1', 'b_t2', 'b_t3', 'k1_lehr', 'k1_regel'], 'q' => 90, 'pass' => 75, 'min' => 120]];
+const AUS_LANGS = ['de', 'en', 'es', 'fr', 'ru'];
+const AUS_CHUNK = 22;      // Blöcke je Übersetzungs-Paket
+const AUS_WEEK = 604800;
+function ausDir() { global $DIR; $d = "$DIR/ausbildung"; if (!is_dir($d)) @mkdir($d, 0755, true); return $d; }
+function ausBundle() { static $b = null; if ($b === null) $b = json_decode((string)@file_get_contents(ausDir() . '/bundle.json'), true) ?: []; return $b; }
+/** Rohdaten eines Kontos (mit granted/aus/passed) */
+function ausAcc($email) { $c = json_decode((string)@file_get_contents(clubsFile()), true) ?: []; return $c[$email] ?? null; }
+/** Darf das Konto diesen Kurs sehen? Super-User: alles. */
+function ausHas($me, $k) { if (!isset(AUS_C[$k])) return false; if (isSuper($me)) return true; return in_array(AUS_C[$k]['right'], (array)($me['rights'] ?? []), true); }
+/** Status eines Kurses für ein Konto */
+function ausState($me, $raw, $k) {
+    $sup = isSuper($me); $acc = ausHas($me, $k); $r = AUS_C[$k]['right'];
+    $since = (int)($raw['granted'][$r] ?? 0); $a = (array)($raw['aus'][$k] ?? []);
+    $open = $since ? $since + AUS_WEEK : 0; $lock = (int)($a['lock'] ?? 0);
+    $from = max($open, $lock);
+    return ['access' => $acc, 'passed' => (int)($a['passed'] ?? 0), 'score' => $a['score'] ?? null, 'tries' => (int)($a['tries'] ?? 0),
+            'examFrom' => $sup ? 0 : $from, 'examOpen' => $acc && ($sup || ($since && time() >= $from)) && empty($a['passed']) || ($sup && $acc)];
+}
+/** Übersetzung per Claude (KI-Schlüssel steht nur in config.php auf dem Server) */
+function ausAI($prompt, $maxTok = 8000) {
+    global $CFG; $akey = is_array($CFG) ? (string)($CFG['anthropic_key'] ?? '') : '';
+    if ($akey === '') fail('KI-Schlüssel fehlt auf dem Server (config.php: anthropic_key)', 503);
+    @set_time_limit(180);
+    $c = curl_init('https://api.anthropic.com/v1/messages');
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 160,
+        CURLOPT_POSTFIELDS => json_encode(['model' => 'claude-haiku-5-5', 'max_tokens' => $maxTok, 'messages' => [['role' => 'user', 'content' => $prompt]]]),
+        CURLOPT_HTTPHEADER => ['content-type: application/json', 'x-api-key: ' . $akey, 'anthropic-version: 2023-06-01']]);
+    $resp = curl_exec($c); $code = curl_getinfo($c, CURLINFO_HTTP_CODE); curl_close($c);
+    $j = json_decode((string)$resp, true);
+    if ($code !== 200 || !is_array($j)) fail('Übersetzung gerade nicht möglich (' . $code . ')', 502);
+    $t = ''; foreach (($j['content'] ?? []) as $b) if (($b['type'] ?? '') === 'text') $t .= $b['text'];
+    $a = strpos($t, '['); $e = strrpos($t, ']');
+    return $a !== false && $e > $a ? json_decode(substr($t, $a, $e - $a + 1), true) : null;
+}
+const AUS_LN = ['en' => 'English', 'es' => 'Spanish', 'fr' => 'French', 'ru' => 'Russian'];
+function ausTrPrompt($lang, $json) {
+    return "Translate the following German training material of the World Boxing Union (boxing / K1 kickboxing coach and officials education) into " . AUS_LN[$lang] . ".\n"
+        . "Rules: Keep the JSON structure exactly – a JSON array with the same number of elements in the same order; strings stay strings, nested arrays (table rows) keep the same number of cells. "
+        . "Use correct professional boxing terminology. Keep numbering (1.1, 2.3 …), names, abbreviations (WBU, KO, TKO, RTD, UD, SD, MD, sRPE, HRV, CMJ …) and units. Translate everything else completely and naturally. "
+        . "Reply with ONLY the JSON array.\n\n" . $json;
+}
+/** Text-Teile eines Blocks (für die Übersetzung) */
+function ausPart($b) { return ($b['t'] === 'table') ? $b['x'] : (($b['t'] === 'img') ? (string)($b['cap'] ?? '') : (string)$b['x']); }
+function ausPut($b, $v) { if ($b['t'] === 'table') { if (is_array($v) && count($v) === count($b['x'])) $b['x'] = $v; } elseif ($b['t'] === 'img') $b['cap'] = (string)$v; else $b['x'] = (string)$v; return $b; }
+function ausTrFile($f, $lang) { return ausDir() . '/tr_' . preg_replace('/[^a-z0-9_]/', '', $f) . '_' . $lang . '.json'; }
+/** Lehrmaterial in Sprache: fertig übersetzte Pakete + Rest deutsch; $missing = noch offene Pakete */
+function ausMat($f, $lang, &$missing) {
+    $B = ausBundle()['mat'][$f] ?? null; if (!is_array($B)) fail('Lehrmaterial noch nicht hochgeladen', 404);
+    $missing = 0; if ($lang === 'de') return $B;
+    $tr = json_decode((string)@file_get_contents(ausTrFile($f, $lang)), true) ?: [];
+    $n = (int)ceil(count($B) / AUS_CHUNK);
+    for ($i = 0; $i < $n; $i++) {
+        if (!isset($tr[$i]) || !is_array($tr[$i])) { $missing++; continue; }
+        for ($j = 0; $j < AUS_CHUNK; $j++) { $k = $i * AUS_CHUNK + $j; if (!isset($B[$k])) break; if (array_key_exists($j, $tr[$i])) $B[$k] = ausPut($B[$k], $tr[$i][$j]); }
+    }
+    return $B;
+}
+/** nächstes fehlendes Paket übersetzen */
+function ausTrNext($f, $lang) {
+    $B = ausBundle()['mat'][$f] ?? null; if (!is_array($B) || $lang === 'de') return 0;
+    $file = ausTrFile($f, $lang); $fh = fopen($file . '.lock', 'c'); flock($fh, LOCK_EX);
+    $tr = json_decode((string)@file_get_contents($file), true) ?: [];
+    $n = (int)ceil(count($B) / AUS_CHUNK); $left = 0; $done = false;
+    for ($i = 0; $i < $n; $i++) {
+        if (isset($tr[$i])) continue;
+        if ($done) { $left++; continue; }
+        $parts = array_map('ausPart', array_slice($B, $i * AUS_CHUNK, AUS_CHUNK));
+        $res = ausAI(ausTrPrompt($lang, json_encode($parts, JSON_UNESCAPED_UNICODE)));
+        if (!is_array($res) || count($res) !== count($parts)) { flock($fh, LOCK_UN); fail('Übersetzung unvollständig – bitte erneut versuchen', 502); }
+        $tr[$i] = $res; $done = true;
+        file_put_contents($file, json_encode($tr, JSON_UNESCAPED_UNICODE));
+    }
+    flock($fh, LOCK_UN); fclose($fh);
+    return $left;
+}
+/** Prüfungsfragen in Sprache (ohne Lösungen!) */
+function ausQuestions($k, $lang, &$missing) {
+    $Q = ausBundle()['q'][$k] ?? null; if (!is_array($Q)) fail('Prüfung noch nicht hochgeladen', 404);
+    $missing = 0; $tr = [];
+    if ($lang !== 'de') { $tr = json_decode((string)@file_get_contents(ausTrFile('q_' . $k, $lang)), true) ?: []; }
+    $out = []; $n = (int)ceil(count($Q) / AUS_CHUNK);
+    foreach ($Q as $i => $q) {
+        $c = intdiv($i, AUS_CHUNK); $t = $tr[$c][$i % AUS_CHUNK] ?? null;
+        if ($lang !== 'de' && !is_array($t)) $t = null;
+        $out[] = ['q' => $t ? (string)$t[0] : $q['q'], 'o' => ($t && is_array($t[1]) && count($t[1]) === 4) ? $t[1] : $q['o']];
+    }
+    if ($lang !== 'de') for ($i = 0; $i < $n; $i++) if (!isset($tr[$i])) $missing++;
+    return $out;
+}
+function ausTrQ($k, $lang) {
+    $Q = ausBundle()['q'][$k] ?? null; if (!is_array($Q) || $lang === 'de') return 0;
+    $file = ausTrFile('q_' . $k, $lang); $tr = json_decode((string)@file_get_contents($file), true) ?: [];
+    $n = (int)ceil(count($Q) / AUS_CHUNK); $left = 0; $done = false;
+    for ($i = 0; $i < $n; $i++) {
+        if (isset($tr[$i])) continue; if ($done) { $left++; continue; }
+        $parts = array_map(function ($q) { return [$q['q'], $q['o']]; }, array_slice($Q, $i * AUS_CHUNK, AUS_CHUNK));
+        $res = ausAI(ausTrPrompt($lang, json_encode($parts, JSON_UNESCAPED_UNICODE)) . "\n(Each element is [question, [answer a, b, c, d]] – keep the answer order exactly.)");
+        if (!is_array($res) || count($res) !== count($parts)) fail('Übersetzung unvollständig – bitte erneut versuchen', 502);
+        $tr[$i] = $res; $done = true; file_put_contents($file, json_encode($tr, JSON_UNESCAPED_UNICODE));
+    }
+    return $left;
+}
+/** Cron: Prüfung freigeschaltet (1 Woche nach Freischaltung bzw. nach Sperre) -> E-Mail in der Sprache des Kontos */
+function ausCron() {
+    if (!file_exists(clubsFile())) return 0; $n = 0;
+    withClubs(function (&$c) use (&$n) {
+        foreach ($c as $em => &$x) {
+            if (!is_array($x) || !empty($x['blocked'])) continue;
+            foreach (AUS_C as $k => $cf) {
+                if (!in_array($cf['right'], (array)($x['rights'] ?? []), true)) continue;
+                $since = (int)($x['granted'][$cf['right']] ?? 0); if (!$since) { $x['granted'][$cf['right']] = time(); continue; }
+                $a = (array)($x['aus'][$k] ?? []); if (!empty($a['passed'])) continue;
+                $from = max($since + AUS_WEEK, (int)($a['lock'] ?? 0));
+                if (time() < $from || (int)($a['mailed'] ?? 0) >= $from) continue;
+                ausMailOpen($em, $x, $k); $x['aus'][$k]['mailed'] = time(); $n++;
+            }
+        }
+        unset($x);
+    }, true);
+    return $n;
+}
+function ausMailOpen($email, $x, $k) {
+    $lang = in_array($x['lang'] ?? '', AUS_LANGS, true) ? $x['lang'] : 'de'; $name = (string)($x['trainer'] ?? '');
+    $C = ['off' => ['Ausbildung der Offiziellen', 'Officials course', 'Formación de oficiales', 'Formation des officiels', 'Обучение официальных лиц'],
+          'boxen' => ['Diplom-A Trainerlizenz Boxen', 'Diploma A coaching licence Boxing', 'Licencia de entrenador Diploma A Boxeo', 'Licence d’entraîneur Diplôme A Boxe', 'Тренерская лицензия Диплом А: бокс'],
+          'k1' => ['Diplom-A Trainerlizenz K1 Kickboxing', 'Diploma A coaching licence K1 Kickboxing', 'Licencia de entrenador Diploma A K1', 'Licence d’entraîneur Diplôme A K1', 'Тренерская лицензия Диплом А: K1']];
+    $w = $C[$k][array_search($lang, AUS_LANGS, true)];
+    $T = ['de' => ["Deine Prüfung ist freigeschaltet: $w", "Hallo $name,\n\ndeine Online-Prüfung „{$w}“ ist ab sofort freigeschaltet.\n\nSo geht es: www.wbu-boxing.com → Menü „Ausbildung“ → einloggen → „Prüfung“.\n\nViel Erfolg!\nWorld Boxing Union"],
+          'en' => ["Your exam is now open: $w", "Hello $name,\n\nyour online exam “{$w}” is now open.\n\nHow to start: www.wbu-boxing.com → menu “Education” → log in → “Exam”.\n\nGood luck!\nWorld Boxing Union"],
+          'es' => ["Tu examen ya está disponible: $w", "Hola $name:\n\ntu examen en línea «{$w}» ya está disponible.\n\nCómo empezar: www.wbu-boxing.com → menú «Formación» → iniciar sesión → «Examen».\n\n¡Mucho éxito!\nWorld Boxing Union"],
+          'fr' => ["Ton examen est ouvert : $w", "Bonjour $name,\n\nton examen en ligne « {$w} » est désormais ouvert.\n\nPour commencer : www.wbu-boxing.com → menu « Formation » → se connecter → « Examen ».\n\nBonne chance !\nWorld Boxing Union"],
+          'ru' => ["Экзамен открыт: $w", "Здравствуйте, $name!\n\nВаш онлайн-экзамен «{$w}» теперь доступен.\n\nКак начать: www.wbu-boxing.com → меню «Обучение» → войти → «Экзамен».\n\nУдачи!\nWorld Boxing Union"]];
+    wbuMail($email, $T[$lang][0], $T[$lang][1]);
+}
 function rightMail($email, $x, $g) {
     $lang = in_array($x['lang'] ?? '', ['de', 'en', 'es', 'fr', 'ru'], true) ? $x['lang'] : 'de';
     $N = ['news' => ['WBU News schreiben', 'Writing WBU News', 'Escribir WBU News', 'Rédiger les WBU News', 'Писать WBU News'],
@@ -1292,6 +1431,7 @@ case 'cron':   // vom Cronjob (über update.php): nach Anmeldeschluss Zahlungser
             return $n;
         }, true);
     }
+    $sent += ausCron();
     out(['ok' => true, 'sent' => $sent]);
 
 case 'c_register':   // Club / Trainer / Einzelsportler legt ein Konto an
@@ -1604,6 +1744,81 @@ case 'n_del':
     }, true);
     out(['ok' => true]);
 
+case 'a_me':       // Ausbildung: Status aller Kurse für das eingeloggte Konto
+    $me = needLogin($in['tok'] ?? ''); $raw = ausAcc($me['email']) ?: [];
+    $S = []; foreach (AUS_C as $k => $cf) $S[$k] = ausState($me, $raw, $k);
+    out(['ok' => true, 'me' => ['name' => $me['trainer'], 'email' => $me['email']], 'super' => isSuper($me), 'c' => $S, 'bundle' => !empty(ausBundle()['mat'])]);
+
+case 'a_mat':      // Lehrmaterial lesen (nur freigeschaltet) – Text kommt vom Server, keine Dateien zum Herunterladen
+    $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? ''); $f = (string)($in['f'] ?? '');
+    $lang = in_array($in['lang'] ?? '', AUS_LANGS, true) ? $in['lang'] : 'de';
+    if (!ausHas($me, $k) || !in_array($f, AUS_C[$k]['files'], true)) fail('Nicht freigeschaltet', 403);
+    $miss = 0; $B = ausMat($f, $lang, $miss);
+    out(['ok' => true, 'b' => $B, 'missing' => $miss]);
+
+case 'a_tr':       // ein weiteres Übersetzungs-Paket erzeugen (wird für alle gespeichert)
+    $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? ''); $f = (string)($in['f'] ?? '');
+    $lang = in_array($in['lang'] ?? '', AUS_LANGS, true) ? $in['lang'] : 'de';
+    if (!ausHas($me, $k)) fail('Nicht freigeschaltet', 403);
+    if ($f === 'q') { if (!isSuper($me) && !ausState($me, ausAcc($me['email']) ?: [], $k)['examOpen']) fail('Prüfung noch nicht freigeschaltet', 403); out(['ok' => true, 'left' => ausTrQ($k, $lang)]); }
+    if (!in_array($f, AUS_C[$k]['files'], true)) fail('Unbekannt', 400);
+    out(['ok' => true, 'left' => ausTrNext($f, $lang)]);
+
+case 'a_img':      // Abbildung im Lehrmaterial (nur freigeschaltet)
+    $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? ''); $n = (string)($in['n'] ?? '');
+    if (!ausHas($me, $k)) fail('Nicht freigeschaltet', 403);
+    $d = ausBundle()['img'][$n] ?? null; if (!$d) fail('Bild fehlt', 404);
+    out(['ok' => true, 'd' => $d]);
+
+case 'a_q':        // Prüfungsfragen (ohne Lösungen) – erst wenn die Prüfung freigeschaltet ist
+    $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? ''); $lang = in_array($in['lang'] ?? '', AUS_LANGS, true) ? $in['lang'] : 'de';
+    if (!ausHas($me, $k)) fail('Nicht freigeschaltet', 403);
+    $st = ausState($me, ausAcc($me['email']) ?: [], $k);
+    if (!$st['examOpen']) fail('Die Prüfung ist noch nicht freigeschaltet', 403);
+    $miss = 0; $Q = ausQuestions($k, $lang, $miss);
+    out(['ok' => true, 'q' => $Q, 'missing' => $miss, 'pass' => AUS_C[$k]['pass'], 'min' => AUS_C[$k]['min']]);
+
+case 'a_submit':   // Prüfung abgeben – Auswertung nur auf dem Server
+    $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? '');
+    if (!ausHas($me, $k)) fail('Nicht freigeschaltet', 403);
+    $Q = ausBundle()['q'][$k] ?? null; if (!is_array($Q)) fail('Prüfung fehlt', 404);
+    $sup = isSuper($me);
+    if (!ausState($me, ausAcc($me['email']) ?: [], $k)['examOpen']) fail('Die Prüfung ist noch nicht freigeschaltet', 403);
+    $ans = (array)($in['ans'] ?? []); $ok = 0;
+    foreach ($Q as $i => $q) if (isset($ans[$i]) && (int)$ans[$i] === (int)$q['r']) $ok++;
+    $pass = $ok >= AUS_C[$k]['pass'];
+    $r = withClubs(function (&$c) use ($me, $k, $ok, $pass, $sup) {
+        $x = &$c[$me['email']]; $a = (array)($x['aus'][$k] ?? []);
+        $a['tries'] = (int)($a['tries'] ?? 0) + 1; $a['score'] = $ok; $a['last'] = time();
+        if ($pass) { $a['passed'] = $a['passed'] ?? time(); $a['cert'] = $a['cert'] ?? strtoupper(substr(bin2hex(random_bytes(4)), 0, 8)); $x['passed'][AUS_C[$k]['right']] = $x['passed'][AUS_C[$k]['right']] ?? time(); unset($a['lock']); }
+        elseif (!$sup) { $a['lock'] = time() + AUS_WEEK; }
+        $x['aus'][$k] = $a; return $a;
+    }, true);
+    $out = ['ok' => true, 'score' => $ok, 'of' => count($Q), 'pass' => $pass, 'next' => $pass ? 0 : (int)($r['lock'] ?? 0)];
+    if ($sup) $out['key'] = array_map(function ($q) { return (int)$q['r']; }, $Q);   // nur Super-User sieht die Lösungen
+    out($out);
+
+case 'a_cert':     // Daten für die Urkunde (nur nach bestandener Prüfung)
+    $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? ''); $raw = ausAcc($me['email']) ?: [];
+    $a = (array)($raw['aus'][$k] ?? []); if (empty($a['passed'])) fail('Prüfung noch nicht bestanden', 403);
+    out(['ok' => true, 'name' => (string)($raw['trainer'] ?? ''), 'date' => date('d.m.Y', (int)$a['passed']), 'no' => (string)($a['cert'] ?? ''), 'k' => $k, 'st' => (string)(ausBundle()['img']['stempel'] ?? '')]);
+
+case 'a_upload':   // Super-User: Lehrmaterial-Paket (Text, Abbildungen, Fragen mit Lösungen) auf den Server laden
+    $me = needLogin($in['tok'] ?? ''); if (!isSuper($me)) fail('Nur für die WBU', 403);
+    $b = $in['bundle'] ?? null;
+    if (!is_array($b) || empty($b['mat']) || empty($b['q'])) fail('Paket ungültig', 400);
+    file_put_contents(ausDir() . '/bundle.json', json_encode($b, JSON_UNESCAPED_UNICODE));
+    if (!empty($in['reset'])) foreach (glob(ausDir() . '/tr_*.json') as $f) @unlink($f);
+    out(['ok' => true, 'files' => count($b['mat']), 'q' => array_map('count', $b['q'])]);
+
+case 'a_trstat':   // Super-User: Stand der Übersetzungen
+    $me = needLogin($in['tok'] ?? ''); if (!isSuper($me)) fail('Nur für die WBU', 403);
+    $S = []; $B = ausBundle();
+    foreach (AUS_LANGS as $l) { if ($l === 'de') continue;
+        foreach (array_keys($B['mat'] ?? []) as $f) { $m = 0; ausMat($f, $l, $m); $S[$l][$f] = $m; }
+        foreach (array_keys($B['q'] ?? []) as $k) { $m = 0; ausQuestions($k, $l, $m); $S[$l]['q_' . $k] = $m; } }
+    out(['ok' => true, 's' => $S]);
+
 case 'u_list':     // Super-User: alle registrierten Benutzer mit Rechten
 case 'u_set':      // Super-User: Rechte / Rolle / Sperre eines Benutzers ändern
 case 'u_del':      // Super-User: Benutzerkonto löschen
@@ -1624,6 +1839,7 @@ case 'u_del':      // Super-User: Benutzerkonto löschen
                 if (in_array('super', $new, true) !== in_array('super', (array)($x['rights'] ?? []), true) && !isMainSuper($me['email'])) fail('Super-User vergeben kann nur der Haupt-Super-User', 403);
                 $old = (array)($x['rights'] ?? []); if (($x['news'] ?? '') === 'ok') $old[] = 'news';
                 foreach (array_diff($new, $old) as $g) $mails[] = [$em, $x, $g];
+                foreach (array_diff($new, $old) as $g) $x['granted'][$g] = time();
                 if (in_array('news', $new, true)) $x['news'] = 'ok'; elseif (($x['news'] ?? '') === 'ok') unset($x['news']);
                 $x['rights'] = array_values(array_diff($new, ['news']));
             }
