@@ -639,6 +639,26 @@ function recalcFees(&$t) {
 }
 function orderTotal($t, $oid) { $s = 0; foreach ($t['regs'] as $x) if (($x['oid'] ?? '') === $oid && empty($x['storno'])) $s += (float)$x['fee']; return round($s, 2); }
 /** E-Mail an den Verein (Absender noreply@<Domain>) */
+// Neue Registrierung: Meldung an info@wbu-boxing.com und Willkommens-Mail in der Sprache des Benutzers
+function regMails($email, $in) {
+    $roles = ['club' => 'Verein', 'trainer' => 'Trainer', 'einzel' => 'Einzelsportler', 'veranstalter' => 'Veranstalter', 'sup' => 'Supervisor', 'ref' => 'Kampfrichter / Offizieller', 'sonst' => 'Sonstiges'];
+    $rk = (string)($in['rolle'] ?? 'club'); $rolle = $roles[$rk] ?? $rk;
+    $name = txt($in['trainer'] ?? '', 100); $club = txt($in['club'] ?? '', 100); $tel = txt($in['tel'] ?? '', 40);
+    $lang = strtolower(substr((string)($in['lang'] ?? ''), 0, 2));
+    if (!in_array($lang, ['de', 'en', 'es', 'fr', 'ru'], true)) { $al = strtolower(substr((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''), 0, 2)); $lang = in_array($al, ['de', 'en', 'es', 'fr', 'ru'], true) ? $al : 'en'; }
+    wbuMail('info@wbu-boxing.com', "Neue Registrierung: $name ($rolle)",
+        "Auf www.wbu-boxing.com hat sich ein neues Konto registriert:\n\nName: $name\nRolle: $rolle\nVerein: $club\nE-Mail: $email\nTelefon: " . ($tel !== '' ? $tel : '–') . "\nSprache: " . strtoupper($lang) . "\nZeit: " . date('d.m.Y H:i') . " Uhr");
+    $T = [
+      'de' => ['Willkommen bei der World Boxing Union', "Hallo $name,\n\nherzlich willkommen bei der World Boxing Union (WBU)! Dein Konto auf www.wbu-boxing.com ist angelegt.\n\nAnmelden: auf www.wbu-boxing.com oben auf das Schloss tippen und mit deiner E-Mail-Adresse ($email) und deinem Passwort einloggen.\n\nWeitere Angebote (z. B. Ausbildungen) werden für dich freigeschaltet, sobald sie verfügbar sind – du bekommst dann eine Nachricht.\n\nWenn du dich nicht registriert hast, antworte bitte kurz auf diese E-Mail.\n\nWorld Boxing Union"],
+      'en' => ['Welcome to the World Boxing Union', "Hello $name,\n\nwelcome to the World Boxing Union (WBU)! Your account on www.wbu-boxing.com has been created.\n\nLog in: on www.wbu-boxing.com tap the lock at the top and log in with your e-mail address ($email) and your password.\n\nFurther services (e.g. courses) will be unlocked for you as soon as they are available – you will be notified.\n\nIf you did not register, please reply briefly to this e-mail.\n\nWorld Boxing Union"],
+      'es' => ['Bienvenido a la World Boxing Union', "Hola $name:\n\n¡Bienvenido a la World Boxing Union (WBU)! Tu cuenta en www.wbu-boxing.com ha sido creada.\n\nIniciar sesión: en www.wbu-boxing.com toca el candado arriba e inicia sesión con tu correo ($email) y tu contraseña.\n\nOtros servicios (p. ej. formaciones) se activarán para ti en cuanto estén disponibles; recibirás un aviso.\n\nSi no te has registrado, responde brevemente a este correo.\n\nWorld Boxing Union"],
+      'fr' => ['Bienvenue à la World Boxing Union', "Bonjour $name,\n\nBienvenue à la World Boxing Union (WBU) ! Ton compte sur www.wbu-boxing.com a été créé.\n\nConnexion : sur www.wbu-boxing.com, touche le cadenas en haut et connecte-toi avec ton adresse e-mail ($email) et ton mot de passe.\n\nD'autres services (p. ex. formations) seront activés pour toi dès qu'ils seront disponibles – tu recevras un message.\n\nSi tu ne t'es pas inscrit, réponds brièvement à cet e-mail.\n\nWorld Boxing Union"],
+      'ru' => ['Добро пожаловать в World Boxing Union', "Здравствуйте, $name!\n\nДобро пожаловать в World Boxing Union (WBU)! Ваш аккаунт на www.wbu-boxing.com создан.\n\nВход: на www.wbu-boxing.com нажмите на замок вверху и войдите с вашим e-mail ($email) и паролем.\n\nДругие услуги (например, обучение) будут открыты для вас, как только станут доступны – вы получите уведомление.\n\nЕсли вы не регистрировались, пожалуйста, коротко ответьте на это письмо.\n\nWorld Boxing Union"],
+    ];
+    $host = preg_replace('/^www\./', '', preg_replace('/[^a-z0-9.\-]/i', '', $_SERVER['HTTP_HOST'] ?? '')) ?: 'wbu-boxing.com';
+    $hdr = "From: World Boxing Union <noreply@$host>\r\nReply-To: info@wbu-boxing.com\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
+    @mail($email, '=?UTF-8?B?' . base64_encode($T[$lang][0]) . '?=', $T[$lang][1], $hdr);
+}
 function wbuMail($to, $subject, $body) {
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
     $host = preg_replace('/^www\./', '', preg_replace('/[^a-z0-9.\-]/i', '', $_SERVER['HTTP_HOST'] ?? '')) ?: 'wbu-boxing.com';
@@ -1269,6 +1289,7 @@ case 'c_register':   // Club / Trainer / Einzelsportler legt ein Konto an
         $tok = newToken($c[$email]);
         return ['tok' => $tok, 'me' => clubPublic($email, $c[$email])];
     }, true);
+    regMails($email, $in);   // Meldung an die WBU + Willkommens-Mail an den Benutzer
     out(['ok' => true] + $r);
 
 case 'c_login':

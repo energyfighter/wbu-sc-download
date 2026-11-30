@@ -1648,7 +1648,7 @@ document.addEventListener('keydown',e=>{if(S.view!=='login'||/INPUT|TEXTAREA|SEL
 async function doLogin(){const g=id=>($(id)?.value||'').trim(),err=m=>{$('lerr').textContent=m};
   try{let j;
     if(S.lmode==='reg'){if(!S.rolle)return err('Bitte auswählen, wer du bist.');if(g('l_pw')!==g('l_pw2'))return err('Die Passwörter sind nicht gleich.');
-      j=await api('c_register',{email:g('l_email'),pw:g('l_pw'),club:S.rolle==='einzel'?'Einzelsportler':g('l_club'),trainer:g('l_name'),tel:g('l_tel'),rolle:S.rolle})}
+      j=await api('c_register',{email:g('l_email'),pw:g('l_pw'),club:S.rolle==='einzel'?'Einzelsportler':g('l_club'),trainer:g('l_name'),tel:g('l_tel'),rolle:S.rolle,lang:window.WBU_LANG||''})}
     else j=await api('c_login',{email:g('l_email'),pw:g('l_pw')});
     saveAuth({tok:j.tok,me:j.me});S.err='';{const P=new URLSearchParams(location.search);if(j.me.rolle==='veranstalter'||P.get('ziel')==='sports'){location.href='../veranstalter/'+(P.get('ev')?'?ev='+encodeURIComponent(P.get('ev')):'');return}}const q=new URLSearchParams(location.search).get('t');if(q)openT(q);else{S.view='list';loadList()}}
   catch(e){err(e.message)}}
@@ -1947,7 +1947,7 @@ function render(keepInputs){
   catch(e){h=`<div class="card"><b>Fehler beim Anzeigen:</b> ${esc(e.message)}<br><button class="btn" style="margin-top:10px" onclick="location.reload()">Seite neu laden</button></div>`}
   $('app').innerHTML=h;accBar();
 }
-const WEB_VERSION=Number('254')||0;
+const WEB_VERSION=Number('255')||0;
 async function checkWebVersion(){if(!/^https?:/.test(location.protocol))return;
   try{const r=await fetch('webversion.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
     if(j.version>WEB_VERSION&&!$('newver')){const d=document.createElement('div');d.id='newver';
