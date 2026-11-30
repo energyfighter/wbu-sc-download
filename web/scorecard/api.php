@@ -779,11 +779,11 @@ function ausTrQ($k, $lang, $i = null) {
     ausTrSave('q_' . $k, $lang, $add);
     return max(0, count($open) - 1);
 }
-/** fortlaufende Urkunden-Nummer (20100001, 20100002 …) */
+/** fortlaufende Urkunden-Nummer (20100020, 20100021 …) */
 function ausCertNo() {
     $f = ausDir() . '/certno.txt'; $fh = fopen($f, 'c+'); flock($fh, LOCK_EX);
-    $n = (int)stream_get_contents($fh) + 1; ftruncate($fh, 0); rewind($fh); fwrite($fh, (string)$n); fflush($fh); flock($fh, LOCK_UN); fclose($fh);
-    return '2010' . str_pad((string)$n, 4, '0', STR_PAD_LEFT);   // 20100001, 20100002 …
+    $n = max((int)stream_get_contents($fh), 19) + 1;   // erste Urkunde: 20100020 ftruncate($fh, 0); rewind($fh); fwrite($fh, (string)$n); fflush($fh); flock($fh, LOCK_UN); fclose($fh);
+    return '2010' . str_pad((string)$n, 4, '0', STR_PAD_LEFT);   // 20100020, 20100021 …
 }
 /** Cron: Prüfung freigeschaltet (1 Woche nach Freischaltung bzw. nach Sperre) -> E-Mail in der Sprache des Kontos */
 function ausCron() {
