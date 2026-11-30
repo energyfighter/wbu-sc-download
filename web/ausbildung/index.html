@@ -303,12 +303,12 @@ function certCanvas(bg,name,title,disc,date,no,done){const im=new Image();im.onl
   const F=(px,w)=>`${w||700} ${px*S}px "Libre Baskerville",Georgia,"Times New Roman",serif`;
   const fit=(t,px,max,w)=>{let p=px;x.font=F(p,w);while(x.measureText(t).width>max*S&&p>12){p--;x.font=F(p,w)}};
   const put=(t,cx,y,px,max,col,w)=>{fit(t,px,max,w);x.fillStyle=col||'#111';x.fillText(t,cx*S,y*S)};
-  put(String(name||'').toUpperCase(),707,1133,40,900,'#111');
-  put(title,707,1293,34,870,'#c8102e');
-  put(disc,848,1369,32,560,'#111');
-  put(date,750,1445,32,560,'#111');
-  put('Certificate No. '+no,370,1912,17,300,'#3a2a1a',400);
-  put('www.wbu-boxing.com',1045,1912,17,300,'#3a2a1a',400);
+  put(String(name||'').toUpperCase(),707,1158,40,900,'#ff0000');
+  put(title,707,1322,34,870,'#ff0000');
+  put(disc,848,1400,32,560,'#111');
+  put(date,750,1478,32,560,'#111');
+  put('Certificate No. '+no,370,1940,17,300,'#3a2a1a',400);
+  put('www.wbu-boxing.com',1045,1940,17,300,'#3a2a1a',400);
   done(cv)};im.src=bg}
 function certSVG(W,H,name,title,disc,date,no,st){const G='#b8922e',serif="Georgia,'Times New Roman','DejaVu Serif',serif",sc="'Segoe Script','Brush Script MT','Lucida Handwriting','URW Chancery L',cursive";
  const lau=(sd)=>{let g='';const cx=W/2,cy=1230,r=470;for(let i=0;i<13;i++){const th=(150+i*9.2)*Math.PI/180,px=cx+sd*r*Math.cos(th),py=cy+r*Math.sin(th-Math.PI/2+Math.PI/2)*0+(-r*Math.sin(th))*-1;
