@@ -1627,9 +1627,6 @@ case 'u_del':      // Super-User: Benutzerkonto löschen
                 if (in_array('news', $new, true)) $x['news'] = 'ok'; elseif (($x['news'] ?? '') === 'ok') unset($x['news']);
                 $x['rights'] = array_values(array_diff($new, ['news']));
             }
-            if (isset($in['passed']) && is_array($in['passed'])) {   // Ausbildung bestanden (später automatisch nach der Prüfung)
-                foreach (['trainer', 'kampfrichter'] as $k) if (array_key_exists($k, $in['passed'])) { if (!empty($in['passed'][$k])) $x['passed'][$k] = time(); else unset($x['passed'][$k]); }
-            }
             if (isset($in['rolle']) && in_array($in['rolle'], ['club', 'trainer', 'einzel', 'veranstalter', 'sup', 'ref', 'sonst'], true)) $x['rolle'] = $in['rolle'];
             if (isset($in['blocked'])) { if (isMainSuper($em)) fail('Der Haupt-Super-User kann nicht gesperrt werden', 403); $x['blocked'] = !empty($in['blocked']); if ($x['blocked']) $x['tok'] = []; }
             unset($x);
