@@ -819,16 +819,19 @@ function ausMailOpen($email, $x, $k) {
 }
 /** Kursgebühren (leer = folgt) und Bankverbindung – stehen nur in der E-Mail, nicht auf der Webseite */
 const AUS_PRICE = ['off' => '99 €', 'boxen' => '299 €', 'k1' => '299 €'];
-const AUS_BANK = "Torsten Knille\nIBAN: DE18 1001 0178 0614 8617 07\nBIC: REVODEB2\nRevolut Bank UAB, Zweigniederlassung Deutschland";
+const AUS_BANK = "Kontoinhaber: Torsten Knille\nIBAN: DE18 1001 0178 0614 8617 07\nBIC: REVODEB2\nRevolut Bank UAB, Zweigniederlassung Deutschland";
+const AUS_PKG = '248 €';
 const AUS_REL = ['Ehemaliger / aktueller Trainer', 'Verein oder Verband', 'Andere Person'];
 function ausMailApply($email, $d, $k) {
     $lang = in_array($d['lang'] ?? '', AUS_LANGS, true) ? $d['lang'] : 'de'; $li = array_search($lang, AUS_LANGS, true); $name = $d['n'];
     $C = ['off' => ['Ausbildung der Offiziellen', 'Officials course', 'Formación de oficiales', 'Formation des officiels', 'Обучение официальных лиц'],
           'boxen' => ['Diplom A Trainerlizenz Boxen', 'Diploma A Coaching Licence Boxing', 'Diploma A Licencia de entrenador Boxeo', 'Diplôme A Licence d’entraîneur Boxe', 'Диплом А – тренерская лицензия: бокс'],
           'k1' => ['Diplom A Trainerlizenz K1 Kickboxing', 'Diploma A Coaching Licence K1 Kickboxing', 'Diploma A Licencia de entrenador K1 Kickboxing', 'Diplôme A Licence d’entraîneur K1 Kickboxing', 'Диплом А – тренерская лицензия: K1 кикбоксинг']];
-    $w = $C[$k][$li]; $zw = 'WBU ' . ['off' => 'OFF', 'boxen' => 'BOX', 'k1' => 'K1'][$k] . ' ' . $name;
-    $pr = AUS_PRICE[$k] !== '' ? AUS_PRICE[$k] : ['wird dir in Kürze mitgeteilt', 'will be sent to you shortly', 'se te comunicará en breve', 'te sera communiqué prochainement', 'сообщим вам в ближайшее время'][$li];
-    $B = AUS_BANK;
+    $C['pk_boxen'] = ['Komplettpaket: Diplom A Boxen + Offizielle', 'Complete package: Diploma A Boxing + Officials', 'Paquete completo: Diploma A Boxeo + Oficiales', 'Formule complète : Diplôme A Boxe + Officiels', 'Полный пакет: Диплом А бокс + официальные лица'];
+    $C['pk_k1'] = ['Komplettpaket: Diplom A K1 + Offizielle', 'Complete package: Diploma A K1 + Officials', 'Paquete completo: Diploma A K1 + Oficiales', 'Formule complète : Diplôme A K1 + Officiels', 'Полный пакет: Диплом А K1 + официальные лица'];
+    $w = $C[$k][$li]; $zw = 'WBU ' . ['off' => 'OFF', 'boxen' => 'BOX', 'k1' => 'K1', 'pk_boxen' => 'PAKET BOX', 'pk_k1' => 'PAKET K1'][$k] . ' ' . $name;
+    $pr = $k === 'pk_boxen' || $k === 'pk_k1' ? AUS_PKG : AUS_PRICE[$k];
+    $B = AUS_BANK . "\n" . ['Umsatzsteuerfrei nach § 19 UStG.', 'VAT exempt according to § 19 German VAT Act (UStG).', 'Exento de IVA según el § 19 UStG (Alemania).', 'Exonéré de TVA selon le § 19 UStG (Allemagne).', 'Освобождено от НДС согласно § 19 UStG (Германия).'][$li];
     $T = ['de' => ["Deine Anmeldung: $w", "Hallo $name,\n\nvielen Dank für deine Anmeldung zur Ausbildung „{$w}“ der World Boxing Union – schön, dass du dabei bist!\n\nDamit wir dich freischalten können, überweise bitte die Kursgebühr:\n\nBetrag: $pr\n$B\nVerwendungszweck: $zw\n\nSobald die Zahlung eingegangen ist und wir deine Angaben geprüft haben, schalten wir den Kurs frei. Du bekommst dann eine E-Mail und kannst sofort mit dem Lernmaterial beginnen. Eine Woche nach der Freischaltung ist die Online-Prüfung möglich.\n\nBei Fragen antworte einfach auf diese E-Mail.\n\nSportliche Grüße\nWorld Boxing Union"],
           'en' => ["Your registration: $w", "Hello $name,\n\nthank you for registering for the World Boxing Union course “{$w}” – great to have you with us!\n\nTo activate your course, please transfer the course fee:\n\nAmount: $pr\n$B\nReference: $zw\n\nAs soon as the payment has arrived and we have checked your details, we will activate the course. You will receive an e-mail and can start with the study material right away. The online exam is possible one week after activation.\n\nIf you have any questions, simply reply to this e-mail.\n\nBest regards\nWorld Boxing Union"],
           'es' => ["Tu inscripción: $w", "Hola $name:\n\nmuchas gracias por inscribirte en la formación «{$w}» de la World Boxing Union. ¡Nos alegra contar contigo!\n\nPara activar tu curso, transfiere la tasa del curso:\n\nImporte: $pr\n$B\nConcepto: $zw\n\nEn cuanto recibamos el pago y hayamos comprobado tus datos, activaremos el curso. Recibirás un correo y podrás empezar con el material de inmediato. El examen online es posible una semana después de la activación.\n\nSi tienes preguntas, responde a este correo.\n\nSaludos deportivos\nWorld Boxing Union"],
@@ -1787,7 +1790,8 @@ case 'n_del':
     out(['ok' => true]);
 
 case 'a_apply':    // Ausbildung: Anmeldung zu einem Kurs mit Daten, sportlichem Lebenslauf und Referenz
-    $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? ''); if (!isset(AUS_C[$k])) fail('Unbekannter Kurs');
+    $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? ''); $pk = in_array($k, ['pk_boxen', 'pk_k1'], true); if (!$pk && !isset(AUS_C[$k])) fail('Unbekannter Kurs');
+    $ks = $pk ? [substr($k, 3), 'off'] : [$k];
     $v = (array)($in['d'] ?? []); $d = [];
     foreach (['n' => 80, 's' => 120, 'z' => 20, 'c' => 80, 'l' => 60, 't' => 40, 'rn' => 80, 'rt' => 40, 'rm' => 120] as $f => $mx) $d[$f] = txt($v[$f] ?? '', $mx);
     $d['cv'] = mb_substr(trim((string)($v['cv'] ?? '')), 0, 3000); $d['rr'] = max(0, min(2, (int)($v['rr'] ?? 0)));
@@ -1796,7 +1800,8 @@ case 'a_apply':    // Ausbildung: Anmeldung zu einem Kurs mit Daten, sportlichem
     if ($d['rt'] === '' && $d['rm'] === '') fail('Bitte Telefon oder E-Mail der Referenz angeben');
     if ($d['rm'] !== '' && !filter_var($d['rm'], FILTER_VALIDATE_EMAIL)) fail('E-Mail der Referenz ist ungültig');
     $d['ts'] = time(); $em = $me['email'];
-    withClubs(function (&$c) use ($em, $k, $d) { if (!isset($c[$em])) fail('Konto nicht gefunden', 404); $c[$em]['apply'][$k] = $d; if (empty($c[$em]['tel'])) $c[$em]['tel'] = $d['t']; }, true);
+    if ($pk) $d['pkg'] = $k;
+    withClubs(function (&$c) use ($em, $ks, $d) { if (!isset($c[$em])) fail('Konto nicht gefunden', 404); foreach ($ks as $kk) $c[$em]['apply'][$kk] = $d; if (empty($c[$em]['tel'])) $c[$em]['tel'] = $d['t']; }, true);
     ausMailApply($em, $d, $k);
     out(['ok' => true]);
 
