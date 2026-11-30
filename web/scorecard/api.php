@@ -1818,7 +1818,7 @@ case 'a_submit':   // Prüfung abgeben – Auswertung nur auf dem Server
 case 'a_cert':     // Daten für die Urkunde (nur nach bestandener Prüfung)
     $me = needLogin($in['tok'] ?? ''); $k = (string)($in['k'] ?? ''); $raw = ausAcc($me['email']) ?: [];
     $a = (array)($raw['aus'][$k] ?? []); if (empty($a['passed'])) fail('Prüfung noch nicht bestanden', 403);
-    out(['ok' => true, 'name' => (string)($raw['trainer'] ?? ''), 'date' => date('d.m.Y', (int)$a['passed']), 'no' => (string)($a['cert'] ?? ''), 'k' => $k, 'st' => (string)(ausBundle()['img']['stempel'] ?? '')]);
+    out(['ok' => true, 'name' => (string)($raw['trainer'] ?? ''), 'date' => date('d.m.Y', (int)$a['passed']), 'no' => (string)($a['cert'] ?? ''), 'k' => $k, 'bg' => (string)(ausBundle()['img']['urk_bg'] ?? '')]);
 
 case 'a_upload':   // Super-User: Lehrmaterial-Paket (Text, Abbildungen, Fragen mit Lösungen) auf den Server laden
     $me = needLogin($in['tok'] ?? ''); if (!isSuper($me)) fail('Nur für die WBU', 403);

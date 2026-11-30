@@ -295,12 +295,21 @@ async function submitExam(){const n=S.qs.length,a=Object.keys(S.ans).length;if(!
 // ---------- Urkunde (weiß, DIN A4) als PDF zum Herunterladen ----------
 const CERT={off:['SUPERVISOR · REFEREE · JUDGE · TIMEKEEPER','BOXING'],boxen:['TRAINER DIPLOM A','BOXING'],k1:['TRAINER DIPLOM A','KICKBOXING']};
 async function cert(k){let d;try{d=await api('a_cert',{k})}catch(e){alert(e.message);return}
- const W=2480,H=3508;const [title,disc]=CERT[k];
- const st=d.st||'';const svg=certSVG(W,H,d.name,title,disc,d.date,d.no,st);
- const img=new Image();img.onload=()=>{const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,0,0,W,H);
-  const jpg=atob(cv.toDataURL('image/jpeg',.93).split(',')[1]);const pdf=pdfFromJpeg(jpg,W,H);
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));a.download='WBU-Urkunde-'+(d.name||'').replace(/[^A-Za-z0-9ÄÖÜäöüß]+/g,'-')+'.pdf';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)};
- img.onerror=()=>alert('Urkunde konnte nicht erstellt werden');img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}
+ certCanvas(d.bg,d.name,CERT[k][0],CERT[k][1],d.date,d.no,cv=>{const jpg=atob(cv.toDataURL('image/jpeg',.93).split(',')[1]);const pdf=pdfFromJpeg(jpg,cv.width,cv.height);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));a.download='WBU-Certificate-'+(d.name||'').replace(/[^A-Za-z0-9ÄÖÜäöüß]+/g,'-')+'.pdf';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)})}
+// Original-Urkunde (Vorlage vom Server) + Name, Ausbildung, Sportart, Datum, fortlaufende Nummer
+function certCanvas(bg,name,title,disc,date,no,done){const im=new Image();im.onload=()=>{const S=2,W=im.width*S,H=im.height*S,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  x.imageSmoothingQuality='high';x.drawImage(im,0,0,W,H);x.textAlign='center';x.textBaseline='alphabetic';
+  const F=(px,w)=>`${w||700} ${px*S}px "Libre Baskerville",Georgia,"Times New Roman",serif`;
+  const fit=(t,px,max,w)=>{let p=px;x.font=F(p,w);while(x.measureText(t).width>max*S&&p>12){p--;x.font=F(p,w)}};
+  const put=(t,cx,y,px,max,col,w)=>{fit(t,px,max,w);x.fillStyle=col||'#111';x.fillText(t,cx*S,y*S)};
+  put(String(name||'').toUpperCase(),707,1133,40,900,'#111');
+  put(title,707,1293,34,870,'#c8102e');
+  put(disc,848,1369,32,560,'#111');
+  put(date,750,1445,32,560,'#111');
+  put('Certificate No. '+no,370,1912,17,300,'#3a2a1a',400);
+  put('www.wbu-boxing.com',1045,1912,17,300,'#3a2a1a',400);
+  done(cv)};im.src=bg}
 function certSVG(W,H,name,title,disc,date,no,st){const G='#b8922e',serif="Georgia,'Times New Roman','DejaVu Serif',serif",sc="'Segoe Script','Brush Script MT','Lucida Handwriting','URW Chancery L',cursive";
  const lau=(sd)=>{let g='';const cx=W/2,cy=1230,r=470;for(let i=0;i<13;i++){const th=(150+i*9.2)*Math.PI/180,px=cx+sd*r*Math.cos(th),py=cy+r*Math.sin(th-Math.PI/2+Math.PI/2)*0+(-r*Math.sin(th))*-1;
   const X=cx+sd*r*Math.cos(th),Y=cy-r*Math.sin(th);const tan=(sd>0?1:-1)*(-(150+i*9.2)-90);for(const o of [28,-28])g+=`<ellipse cx="${X.toFixed(0)}" cy="${Y.toFixed(0)}" rx="${(52-i*1.6).toFixed(0)}" ry="${(18-i*.4).toFixed(0)}" fill="url(#gd)" transform="rotate(${(tan+o).toFixed(0)} ${X.toFixed(0)} ${Y.toFixed(0)}) translate(40 0)"/>`}return g};
