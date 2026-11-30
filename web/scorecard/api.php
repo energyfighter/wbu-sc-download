@@ -1606,10 +1606,16 @@ case 'n_del':
 
 case 'u_list':     // Super-User: alle registrierten Benutzer mit Rechten
 case 'u_set':      // Super-User: Rechte / Rolle / Sperre eines Benutzers ändern
+case 'u_del':      // Super-User: Benutzerkonto löschen
     $me = needLogin($in['tok'] ?? ''); if (!isSuper($me)) fail('Nur für die WBU', 403);
     $RIGHTS = ['news', 'trainer', 'kampfrichter', 'veranstalter', 'supervisor', 'super'];
     $mails = [];
     $r = withClubs(function (&$c) use ($a, $in, $RIGHTS, $me, &$mails) {
+        if ($a === 'u_del') {
+            $em = mb_strtolower(trim((string)($in['email'] ?? ''))); if (!isset($c[$em])) fail('Konto nicht gefunden', 404);
+            if (isMainSuper($em)) fail('Der Haupt-Super-User kann nicht gelöscht werden', 403);
+            unset($c[$em]);
+        }
         if ($a === 'u_set') {
             $em = mb_strtolower(trim((string)($in['email'] ?? ''))); if (!isset($c[$em])) fail('Konto nicht gefunden', 404);
             $x = &$c[$em];
@@ -1632,7 +1638,7 @@ case 'u_set':      // Super-User: Rechte / Rolle / Sperre eines Benutzers änder
                     'created' => (int)($x['created'] ?? 0), 'rights' => $rt, 'newsReq' => ($x['news'] ?? '') === 'req', 'blocked' => !empty($x['blocked']), 'main' => isMainSuper($e), 'lang' => (string)($x['lang'] ?? '')]; }
         usort($L, function ($p, $q) { return $q['created'] <=> $p['created']; });
         return $L;
-    }, $a === 'u_set');
+    }, $a === 'u_set' || $a === 'u_del');
     foreach ($mails as [$em, $x, $g]) rightMail($em, $x, $g);
     out(['ok' => true, 'users' => $r]);
 
