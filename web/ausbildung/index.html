@@ -206,7 +206,6 @@ function cstate(k){const c=S.ME&&S.ME.c&&S.ME.c[k];if(!c)return null;return c}
 function home(){const ME=S.ME;
  app.innerHTML=langBox()+`<div class="hero"><img src="${LOGO}" alt="WBU"><div><h1>${t('t1')} <span>${t('t2')}</span></h1><p>${t('lead')}</p></div></div>
  ${ME?`<div class="who">${t('hello')} <b>${esc(ME.me.name||ME.me.email)}</b> · <a onclick="logout()">${t('logout')}</a>${ME.super?`<div class="supn">${t('sup')}</div>`:''}</div>`:loginBox()}
- ${ME&&ME.super?supTools():''}
  <div class="steps">${t('s').map((x,i)=>`<div class="st"><b>${i+1}</b><div>${x[0]}</div><p>${x[1]}</p></div>`).join('')}</div>
  <div class="cards">${Object.keys(C).map(k=>{const c=C[k],n=t('c')[k],s=cstate(k);
   let stat='',btns='';
@@ -294,7 +293,7 @@ async function exam(){const c=C[S.k],k=S.k;
 async function submitExam(){const n=S.qs.length,a=Object.keys(S.ans).length;if(!confirm(a<n?t('sure'):t('sure2')))return;
  try{S.res=await api('a_submit',{k:S.k,ans:S.qs.map((_,i)=>S.ans[i]??-1)});S.ME=null;await draw();scrollTo(0,0)}catch(e){alert(e.message)}}
 // ---------- Urkunde (weiß, DIN A4) als PDF zum Herunterladen ----------
-const CERT={off:['SUPERVISOR · REFEREE · JUDGE · TIMEKEEPER','SEMIPRO BOXING'],boxen:['TRAINER DIPLOM A','SEMIPRO BOXING'],k1:['TRAINER DIPLOM A','K1 KICKBOXING']};
+const CERT={off:['SUPERVISOR · REFEREE · JUDGE · TIMEKEEPER','BOXING'],boxen:['TRAINER DIPLOM A','BOXING'],k1:['TRAINER DIPLOM A','KICKBOXING']};
 async function cert(k){let d;try{d=await api('a_cert',{k})}catch(e){alert(e.message);return}
  const W=2480,H=3508;const [title,disc]=CERT[k];
  const st=d.st||'';const svg=certSVG(W,H,d.name,title,disc,d.date,d.no,st);
