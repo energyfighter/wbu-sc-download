@@ -841,7 +841,7 @@ function ausMailApply($email, $d, $k) {
     $hdr = "From: World Boxing Union <noreply@$host>\r\nReply-To: info@wbu-boxing.com\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
     @mail($email, '=?UTF-8?B?' . base64_encode($T[$lang][0]) . '?=', $T[$lang][1], $hdr);
     $W = "Neue Kursanmeldung: {$C[$k][0]}\n\nName: $name\nAdresse: {$d['s']}, {$d['z']} {$d['c']}, {$d['l']}\nTelefon: {$d['t']}\nE-Mail: $email\nSprache: " . strtoupper($lang) .
-         "\n\nSportlicher Lebenslauf:\n{$d['cv']}\n\nReferenz: {$d['rn']} (" . AUS_REL[$d['rr']] . ")\nTelefon: " . ($d['rt'] ?: '–') . "\nE-Mail: " . ($d['rm'] ?: '–') .
+         "\n\nSportlicher Lebenslauf:\n{$d['cv']}\n\nReferenz: " . ($d['rn'] !== '' ? $d['rn'] : '– keine Angabe –') . " (" . AUS_REL[$d['rr']] . ")\nTelefon: " . ($d['rt'] ?: '–') . "\nE-Mail: " . ($d['rm'] ?: '–') .
          "\n\nVerwendungszweck: $zw\nFreischalten nach Zahlungseingang: www.wbu-boxing.com → Schloss → Benutzer.";
     @mail('info@wbu-boxing.com', '=?UTF-8?B?' . base64_encode("Kursanmeldung: $name – {$C[$k][0]}") . '?=', $W, $hdr);
 }
@@ -1796,8 +1796,7 @@ case 'a_apply':    // Ausbildung: Anmeldung zu einem Kurs mit Daten, sportlichem
     foreach (['n' => 80, 's' => 120, 'z' => 20, 'c' => 80, 'l' => 60, 't' => 40, 'rn' => 80, 'rt' => 40, 'rm' => 120] as $f => $mx) $d[$f] = txt($v[$f] ?? '', $mx);
     $d['cv'] = mb_substr(trim((string)($v['cv'] ?? '')), 0, 3000); $d['rr'] = max(0, min(2, (int)($v['rr'] ?? 0)));
     $d['lang'] = in_array($v['lang'] ?? '', AUS_LANGS, true) ? $v['lang'] : 'de';
-    foreach (['n', 's', 'z', 'c', 'l', 't', 'cv', 'rn'] as $f) if ($d[$f] === '') fail('Bitte alle Pflichtfelder ausfüllen');
-    if ($d['rt'] === '' && $d['rm'] === '') fail('Bitte Telefon oder E-Mail der Referenz angeben');
+    foreach (['n', 's', 'z', 'c', 'l', 't', 'cv'] as $f) if ($d[$f] === '') fail('Bitte alle Pflichtfelder ausfüllen');
     if ($d['rm'] !== '' && !filter_var($d['rm'], FILTER_VALIDATE_EMAIL)) fail('E-Mail der Referenz ist ungültig');
     $d['ts'] = time(); $em = $me['email'];
     if ($pk) $d['pkg'] = $k;

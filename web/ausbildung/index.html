@@ -216,16 +216,15 @@ async function doLogin(){try{const j=await api('c_login',{email:document.getElem
 function logout(){AUTH=null;S.ME=null;ckSet(null);draw()}
 function cstate(k){const c=S.ME&&S.ME.c&&S.ME.c[k];if(!c)return null;return c}
 function applyForm(){const ME=S.ME;if(!ME){S.v='home';return home()}const k=S.k,n=k==='pk_boxen'?t('pkn'):k==='pk_k1'?t('pkn1'):t('c')[k],v=S.af||(S.af={n:ME.me.name||''});
- const I=(id,lb,ty,ph)=>`<label class="af"><span>${lb} *</span><input id="af_${id}" type="${ty||'text'}" value="${esc(v[id]||'')}" ${ph?`placeholder="${esc(ph)}"`:''} oninput="S.af['${id}']=this.value"></label>`;
+ const I=(id,lb,ty,ph,o)=>`<label class="af"><span>${lb}${o?'':' *'}</span><input id="af_${id}" type="${ty||'text'}" value="${esc(v[id]||'')}" ${ph?`placeholder="${esc(ph)}"`:''} oninput="S.af['${id}']=this.value"></label>`;
  app.innerHTML=langBox()+`<div class="ap"><a class="bk" onclick="go('home')">${t('back')}</a><h2>${t('ah')}</h2><div class="apc">${n[0]} – ${n[1]}</div><p>${t('ai')}</p>
  <h3>${t('pd')}</h3><div class="ag">${I('n',t('fn'))}${I('s',t('fs'))}${I('z',t('fz'))}${I('c',t('fc'))}${I('l',t('fl'))}${I('t',t('ft'),'tel')}<label class="af"><span>${t('fe')}</span><input value="${esc(ME.me.email)}" disabled></label></div>
  <h3>${t('cv')} *</h3><p class="hn">${t('cvh')}</p><textarea id="af_cv" rows="6" maxlength="3000" oninput="S.af.cv=this.value">${esc(v.cv||'')}</textarea>
- <h3>${t('rh')} *</h3><p class="hn">${t('ri')}</p><div class="ag">${I('rn',t('rn'))}<label class="af"><span>${t('rr')} *</span><select id="af_rr" onchange="S.af.rr=this.value">${t('rel').map((x,i)=>`<option value="${i}" ${String(v.rr||0)===String(i)?'selected':''}>${x}</option>`).join('')}</select></label>
- <label class="af"><span>${t('rt')}</span><input id="af_rt" type="tel" value="${esc(v.rt||'')}" oninput="S.af.rt=this.value"></label><label class="af"><span>${t('rm')}</span><input id="af_rm" type="email" value="${esc(v.rm||'')}" oninput="S.af.rm=this.value"></label></div><p class="hn">${t('rone')}</p>
+ <h3>${t('rh')}</h3><p class="hn">${t('ri')}</p><div class="ag">${I('rn',t('rn'),0,0,1)}<label class="af"><span>${t('rr')}</span><select id="af_rr" onchange="S.af.rr=this.value">${t('rel').map((x,i)=>`<option value="${i}" ${String(v.rr||0)===String(i)?'selected':''}>${x}</option>`).join('')}</select></label>
+ <label class="af"><span>${t('rt')}</span><input id="af_rt" type="tel" value="${esc(v.rt||'')}" oninput="S.af.rt=this.value"></label><label class="af"><span>${t('rm')}</span><input id="af_rm" type="email" value="${esc(v.rm||'')}" oninput="S.af.rm=this.value"></label></div>
  <label class="ck"><input type="checkbox" id="af_ok"> ${t('ok')}</label><div id="am" class="lm"></div><button class="btn g" style="flex:none;width:100%;margin-top:10px" onclick="sendApply()">${t('send')}</button></div>`}
 async function sendApply(){const v=S.af,m=document.getElementById('am');m.textContent='';
- const need=['n','s','z','c','l','t','cv','rn'];if(need.some(x=>!(v[x]||'').trim())||!document.getElementById('af_ok').checked){m.textContent=t('req');return}
- if(!(v.rt||'').trim()&&!(v.rm||'').trim()){m.textContent=t('rone');return}
+ const need=['n','s','z','c','l','t','cv'];if(need.some(x=>!(v[x]||'').trim())||!document.getElementById('af_ok').checked){m.textContent=t('req');return}
  try{await api('a_apply',{k:S.k,d:{...v,rr:+(v.rr||0),lang:L}});S.ME=null;S.af=null;S.v='home';await draw();scrollTo(0,0);alert(t('thx'))}catch(e){m.textContent=e.message}}
 function home(){const ME=S.ME;
  app.innerHTML=langBox()+`<div class="hero"><img src="${LOGO}" alt="WBU"><div><h1>${t('t1')} <span>${t('t2')}</span></h1><p>${t('lead')}</p></div></div>
