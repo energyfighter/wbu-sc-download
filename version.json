@@ -1,6 +1,6 @@
 {
-  "versionCode": 290,
-  "versionName": "1.290",
+  "versionCode": 325,
+  "versionName": "1.325",
   "apk": "https://github.com/energyfighter/wbu-sc-download/raw/main/WBU-SC.apk",
-  "notes": "Zettel-Scan: Zuordnung auch über Kampfnummer; zeigt bei Problemen die gewählte Veranstaltung und was gelesen wurde. Reset mit doppelter Bestätigung."
+  "notes": "Rechnung automatisch 12 Stunden nach der Turnier-Anmeldung (mit Rechnungsanschrift); Russisch: Alter und Gewicht als л./кг; aktuelle WBU-Sports-Seiten."
 }
