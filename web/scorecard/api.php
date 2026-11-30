@@ -901,6 +901,23 @@ function rightMail($email, $x, $g) {
     $hdr = "From: World Boxing Union <noreply@$host>\r\nReply-To: info@wbu-boxing.com\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
     @mail($email, '=?UTF-8?B?' . base64_encode($T[$lang][0]) . '?=', $T[$lang][1], $hdr);
 }
+/** Anmeldung abschließen: Summe festschreiben, Rechnung (PDF) erzeugen, E-Mail mit Zahlungsdaten + Rechnung an den Verein */
+function orderClose(&$t, &$o) {
+    $o['closed'] = time(); $o['total'] = orderTotal($t, $o['id']);
+    $names = []; foreach ($t['regs'] as $x) if (($x['oid'] ?? '') === $o['id'] && empty($x['storno'])) $names[] = "- {$x['vorname']} {$x['name']} (Kategorie {$x['nr']}): " . euro($x['fee']);
+    // Rechnung gleich mitschicken (an den Verein, sonst an die Person, die angemeldet hat)
+    $cl = json_decode((string)@file_get_contents(clubsFile()), true) ?: []; $acc = $cl[$o['club']] ?? []; $rech = is_array($acc['rech'] ?? null) ? $acc['rech'] : null;
+    $t['invSeq'] = (int)($t['invSeq'] ?? 0) + 1;
+    $o['inv'] = ['no' => invPrefix($t) . '-' . sprintf('%04d', $t['invSeq']), 'date' => time(), 'items' => orderInvItems($t, $o), 'name' => $acc['trainer'] ?? '', 'pre' => 1];
+    $GLOBALS['INV_LANG'] = in_array($acc['lang'] ?? '', ['en', 'es', 'fr', 'ru'], true) ? $acc['lang'] : 'de';
+    if ($rech) $o['inv']['addr'] = [$rech['e'], ($acc['trainer'] ?? '') !== $rech['e'] ? ($acc['trainer'] ?? '') : '', $rech['s'], trim($rech['z'] . ' ' . $rech['o']), $rech['l'], $o['club']];
+    $pdf = invoicePdf($t, $o, $o['inv'] + ['open' => 1, 'ref' => $o['code'], 'bank' => ['inhaber' => $t['inhaber'] ?? '', 'iban' => $t['iban'] ?? '', 'bic' => $t['bic'] ?? '']]);
+    wbuMailPdf($o['club'], "Deine Anmeldung {$o['code']} – bitte jetzt überweisen – {$t['name']}",
+        "Hallo,\n\nvielen Dank für deine Anmeldung zu {$t['name']}:\n\n" . implode("\n", $names) . "\n\nBitte überweise jetzt genau diesen Betrag:\n\n" .
+        bankText($t, $o, $o['total']) . "\n\nBitte nur den Code {$o['code']} als Verwendungszweck angeben. Deine Sportler stehen schon in der Teilnehmerliste. " .
+        "Wer bis zum Anmeldeschluss nicht vollständig bezahlt hat, bekommt noch eine Erinnerung mit kurzer Nachfrist – danach werden die Sportler entfernt." .
+        "\n\nDie Rechnung {$o['inv']['no']} findest du zusätzlich als PDF im Anhang.", $pdf, "WBU-Rechnung-{$o['inv']['no']}.pdf");
+}
 /** Rechnung einer Turnier-Anmeldung (gleiche Nummer vor und nach der Zahlung) */
 function orderInvItems($t, $o) {
     $items = [];
@@ -1485,6 +1502,21 @@ case 't_foto':     // mit Login: Foto eines Sportlers
 case 'cron':   // vom Cronjob (über update.php): nach Anmeldeschluss Zahlungserinnerung mit Nachfrist verschicken
     if (!is_array($CFG) || empty($CFG['update_key']) || !hash_equals($CFG['update_key'], (string)($_GET['key'] ?? ''))) fail('Nicht berechtigt', 403);
     $sent = 0;
+    // Anmeldungen 12 Stunden nach dem ersten Sportler automatisch abschließen: E-Mail mit Zahlungsdaten + Rechnung (PDF)
+    foreach (glob("$DIR/tu_*.json") as $f) {
+        $t0 = json_decode((string)@file_get_contents($f), true); $due = false;
+        foreach ((array)($t0['orders'] ?? []) as $o0) if (ostat($o0) === 'cart' && (int)($o0['created'] ?? 0) <= time() - 12 * 3600) $due = true;
+        if (!$due) continue;
+        $sent += withTurnier(substr(basename($f, '.json'), 3), function (&$t) {
+            $n = 0;
+            foreach ($t['orders'] as $k => $o0) {
+                if (ostat($o0) !== 'cart' || (int)($o0['created'] ?? 0) > time() - 12 * 3600) continue;
+                if (orderTotal($t, $o0['id']) <= 0) continue;
+                $o = &$t['orders'][$k]; orderClose($t, $o); unset($o); $n++;
+            }
+            return $n;
+        }, true);
+    }
     foreach (glob("$DIR/tu_*.json") as $f) {
         $id = substr(basename($f, '.json'), 3);
         $t0 = json_decode((string)@file_get_contents($f), true);
@@ -1534,6 +1566,13 @@ case 'cron':   // vom Cronjob (über update.php): nach Anmeldeschluss Zahlungser
     }
     $sent += ausCron();
     out(['ok' => true, 'sent' => $sent]);
+
+case 'c_rech':     // eingeloggt: Rechnungsanschrift speichern
+    $me = needLogin($in['tok'] ?? ''); $rv = (array)($in['rech'] ?? []); $rech = [];
+    foreach (['e' => 120, 's' => 120, 'z' => 20, 'o' => 80, 'l' => 60] as $f => $mx) $rech[$f] = txt($rv[$f] ?? '', $mx);
+    if (in_array('', $rech, true)) fail('Bitte die Rechnungsanschrift vollständig ausfüllen.');
+    $em = $me['email']; withClubs(function (&$c) use ($em, $rech) { if (isset($c[$em])) $c[$em]['rech'] = $rech; }, true);
+    out(['ok' => true, 'rech' => $rech]);
 
 case 'c_register':   // Club / Trainer / Einzelsportler legt ein Konto an
     $email = mb_strtolower(trim((string)($in['email'] ?? '')));
@@ -2379,23 +2418,7 @@ case 't_cartdel':   // Verein: Sportler aus dem Warenkorb nehmen
         $o = &$t['orders'][$in['oid']];
         if ($o['club'] !== $club['email'] || ostat($o) !== 'cart') fail('Diese Anmeldung kann nicht abgeschlossen werden');
         if (orderTotal($t, $o['id']) <= 0) fail('Die Anmeldung ist leer');
-        $rv = (array)($in['rech'] ?? []); $rech = []; foreach (['e' => 120, 's' => 120, 'z' => 20, 'o' => 80, 'l' => 60] as $f => $mx) $rech[$f] = txt($rv[$f] ?? '', $mx);
-        if (in_array('', $rech, true)) fail('Bitte die Rechnungsanschrift vollständig ausfüllen.');
-        $o['rech'] = $rech; $em = $club['email']; withClubs(function (&$c) use ($em, $rech) { if (isset($c[$em])) $c[$em]['rech'] = $rech; }, true);
-        $o['closed'] = time(); $o['total'] = orderTotal($t, $o['id']);
-        $names = []; foreach ($t['regs'] as $x) if (($x['oid'] ?? '') === $o['id'] && empty($x['storno'])) $names[] = "- {$x['vorname']} {$x['name']} (Kategorie {$x['nr']}): " . euro($x['fee']);
-        // Rechnung gleich mitschicken (an den Verein, sonst an die Person, die angemeldet hat)
-        $cl = json_decode((string)@file_get_contents(clubsFile()), true) ?: []; $acc = $cl[$o['club']] ?? [];
-        $t['invSeq'] = (int)($t['invSeq'] ?? 0) + 1;
-        $o['inv'] = ['no' => invPrefix($t) . '-' . sprintf('%04d', $t['invSeq']), 'date' => time(), 'items' => orderInvItems($t, $o), 'name' => $acc['trainer'] ?? '', 'pre' => 1];
-        $GLOBALS['INV_LANG'] = in_array($acc['lang'] ?? '', ['en', 'es', 'fr', 'ru'], true) ? $acc['lang'] : 'de';
-        $o['inv']['addr'] = [$rech['e'], ($acc['trainer'] ?? '') !== $rech['e'] ? ($acc['trainer'] ?? '') : '', $rech['s'], trim($rech['z'] . ' ' . $rech['o']), $rech['l'], $o['club']];
-        $pdf = invoicePdf($t, $o, $o['inv'] + ['open' => 1, 'ref' => $o['code'], 'bank' => ['inhaber' => $t['inhaber'] ?? '', 'iban' => $t['iban'] ?? '', 'bic' => $t['bic'] ?? '']]);
-        wbuMailPdf($o['club'], "Deine Anmeldung {$o['code']} – bitte jetzt überweisen – {$t['name']}",
-            "Hallo,\n\nvielen Dank für deine Anmeldung zu {$t['name']}:\n\n" . implode("\n", $names) . "\n\nBitte überweise jetzt genau diesen Betrag:\n\n" .
-            bankText($t, $o, $o['total']) . "\n\nBitte nur den Code {$o['code']} als Verwendungszweck angeben. Deine Sportler stehen schon in der Teilnehmerliste. " .
-            "Wer bis zum Anmeldeschluss nicht vollständig bezahlt hat, bekommt noch eine Erinnerung mit kurzer Nachfrist – danach werden die Sportler entfernt." .
-            "\n\nDie Rechnung {$o['inv']['no']} findest du zusätzlich als PDF im Anhang.", $pdf, "WBU-Rechnung-{$o['inv']['no']}.pdf");
+        orderClose($t, $o);
         return ['order' => orderView($t, $o)];
     }, true);
     out(['ok' => true] + $r);
