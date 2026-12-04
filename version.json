@@ -1,6 +1,6 @@
 {
-  "versionCode": 325,
-  "versionName": "1.325",
+  "versionCode": 326,
+  "versionName": "1.326",
   "apk": "https://github.com/energyfighter/wbu-sc-download/raw/main/WBU-SC.apk",
-  "notes": "Rechnung automatisch 12 Stunden nach der Turnier-Anmeldung (mit Rechnungsanschrift); Russisch: Alter und Gewicht als л./кг; aktuelle WBU-Sports-Seiten."
+  "notes": "Fight Card: Kämpfer ohne Gegner eintragen (TBA) und Kämpfer per ⇄ zwischen Kämpfen tauschen."
 }
