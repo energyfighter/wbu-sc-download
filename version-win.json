@@ -1,7 +1,7 @@
 {
-  "versionCode": 326,
-  "versionName": "1.326",
+  "versionCode": 329,
+  "versionName": "1.329",
   "setup": "https://github.com/energyfighter/wbu-sc-download/raw/windows/WBU-Sports-Setup.exe",
   "zip": "https://github.com/energyfighter/wbu-sc-download/raw/windows/WBU-Sports-Setup.exe",
-  "notes": "Fight Card: Kämpfer ohne Gegner eintragen (TBA) und Kämpfer per ⇄ zwischen Kämpfen tauschen."
+  "notes": "WBU 1. Bundesliga: Kampf als Bundesliga markieren (Nord/Süd, Kinder & Jugend), Bundesland je Ecke – Tabelle auf der Webseite rechnet sich automatisch."
 }
