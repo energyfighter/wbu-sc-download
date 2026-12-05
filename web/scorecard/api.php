@@ -59,6 +59,9 @@ $in = json_decode(file_get_contents('php://input'), true);
 if (!is_array($in)) $in = [];
 $a = $_GET['a'] ?? ($in['a'] ?? '');
 
+// WBU Bundesliga: Kampf-Markierung (N/S/KN/KS) und Bundesland je Ecke
+function ligaSet(&$x, $f) { $l = (string)($f['liga'] ?? '');
+    if (in_array($l, ['N', 'S', 'KN', 'KS'], true)) { $x['liga'] = $l; $x['rbu'] = txt($f['rbu'] ?? '', 60); $x['bbu'] = txt($f['bbu'] ?? '', 60); } }
 function evfile($id) {
     global $DIR;
     if (!is_string($id) || !preg_match('/^[a-f0-9]{16}$/', $id)) fail('Veranstaltung unbekannt', 404);
@@ -2597,8 +2600,14 @@ case 'r_submit':
         $x['rounds'] = (int)($f['rounds'] ?? 0); $x['r'] = (int)($f['r'] ?? 0);
         $x['judges'] = [];
         foreach (array_slice((array)($f['judges'] ?? []), 0, 5) as $j) if (is_array($j)) $x['judges'][] = ['n' => txt($j['n'] ?? '', 80), 'r' => (int)($j['r'] ?? 0), 'b' => (int)($j['b'] ?? 0)];
+        ligaSet($x, $f);
         $fs[] = $x;
     }
+    // Bundesliga-Angaben fehlen (ältere App)? Aus dem Live-Stand von WBU Sports holen (gleiche Namen rot/blau)
+    if ($lid !== '' && isset($lt) && is_array($lt)) foreach ($fs as &$x) { if (!empty($x['liga'])) continue;
+        foreach ((array)($lt['snap']['rows'] ?? []) as $row) { $rf = $row['f'] ?? null;
+            if (is_array($rf) && !empty($rf['liga']) && mb_strtolower(trim((string)($rf['red'] ?? ''))) === mb_strtolower($x['red']) && mb_strtolower(trim((string)($rf['blue'] ?? ''))) === mb_strtolower($x['blue'])) { ligaSet($x, $rf); break; } } }
+    unset($x);
     $ring = max(1, (int)($d['ring'] ?? 1));
     $rec = ['grp' => $grp, 'lid' => $lid, 'type' => $T('type', 10) === 'turnier' ? 'turnier' : 'gala', 'name' => $T('name'), 'promoter' => $T('promoter'), 'ort' => $T('ort'),
             'date' => $T('date', 20), 'sup' => $T('sup'), 'arzt' => $T('arzt'), 'ring' => $ring, 'fights' => $fs, 'at' => time()];
@@ -2681,6 +2690,49 @@ case 'r_list':
     $L = array_values($G);
     usort($L, function ($a, $b) { return $b['ts'] <=> $a['ts']; });
     out(['ok' => true, 'list' => $L]);
+
+case 'bl_table':   // WBU Bundesliga: Tabellen Nord/Süd (+ Kinder & Jugend) automatisch aus den Bundesliga-Einzelkämpfen
+    $DIV = ['N' => ['Niedersachsen','Bremen','Hamburg','Schleswig-Holstein','Mecklenburg-Vorpommern','Brandenburg','Berlin','Sachsen-Anhalt'],
+            'S' => ['Nordrhein-Westfalen','Rheinland-Pfalz','Saarland','Hessen','Thüringen','Baden-Württemberg','Bayern','Sachsen']];
+    $DRAW = ['UDRAW', 'SDRAW', 'MDRAW', 'TDRAW'];
+    $norm = function ($n) { $n = trim(preg_replace('/\s+/u', ' ', (string)$n)); $k = mb_strtolower($n);
+        $al = ['nrw' => 'Nordrhein-Westfalen', 'bw' => 'Baden-Württemberg', 'mv' => 'Mecklenburg-Vorpommern', 'sh' => 'Schleswig-Holstein', 'rlp' => 'Rheinland-Pfalz'];
+        foreach ($al as $s0 => $full) if ($k === $s0 || strpos($k, $s0 . ' ') === 0) return $full . mb_substr($n, mb_strlen($s0));
+        return $n; };
+    $tabs = []; $fl = []; $days = []; $h2h = [];
+    foreach (['N', 'S', 'KN', 'KS'] as $lg) { $tabs[$lg] = []; foreach ($DIV[substr($lg, -1)] as $b) $tabs[$lg][$b] = ['team' => $b, 'd' => 0, 'w' => 0, 'u' => 0, 'l' => 0, 'kp' => 0, 'kg' => 0, 'lp' => 0]; }
+    $md = [];
+    foreach (glob("$DIR/res_*.json") as $f) { $r = json_decode((string)@file_get_contents($f), true);
+        if (!is_array($r) || !empty($r['hidden'])) continue;
+        foreach ((array)$r['fights'] as $x) { if (empty($x['liga'])) continue;
+            $a = $norm($x['rbu'] ?? ''); $b = $norm($x['bbu'] ?? ''); if ($a === '' || $b === '') continue;
+            $pa = $pb = null; $k = (string)($x['k'] ?? '');
+            if (($x['w'] ?? '') === 'R') { $pa = 2; $pb = 0; } elseif (($x['w'] ?? '') === 'B') { $pa = 0; $pb = 2; } elseif (in_array($k, $DRAW, true)) { $pa = $pb = 1; }
+            $fl[] = ['ts' => strtotime(preg_replace('/^(\d{2})\.(\d{2})\.(\d{4})$/', '$3-$2-$1', (string)$r['date'])) ?: $r['at'], 'date' => $r['date'], 'name' => $r['name'], 'ort' => $r['ort'],
+                     'liga' => $x['liga'], 'no' => $x['no'], 'red' => $x['red'], 'blue' => $x['blue'], 'rbu' => $a, 'bbu' => $b, 'w' => $x['w'] ?? '', 'k' => $k, 'kn' => $x['kn'] ?? '',
+                     'r' => $x['r'] ?? 0, 't' => $x['t'] ?? '', 'rounds' => $x['rounds'] ?? 0, 'dur' => $x['dur'] ?? '', 'judges' => array_map(function ($j) { return ['r' => (int)($j['r'] ?? 0), 'b' => (int)($j['b'] ?? 0)]; }, (array)($x['judges'] ?? [])), 'pa' => $pa, 'pb' => $pb];
+            if ($pa === null) continue;   // No Contest / ohne Ergebnis: keine Punkte
+            $pair = [$a, $b]; sort($pair); $key = $r['grp'] . '|' . $x['liga'] . '|' . implode('|', $pair);
+            if (!isset($md[$key])) $md[$key] = ['liga' => $x['liga'], 'p' => [$pair[0] => 0, $pair[1] => 0], 'n' => 0, 'date' => $r['date'], 'name' => $r['name'], 'ort' => $r['ort']];
+            $md[$key]['p'][$a] += $pa; $md[$key]['p'][$b] += $pb; $md[$key]['n']++; } }
+    foreach ($md as $m) { $ts = array_keys($m['p']); $lg = $m['liga'];
+        $ok = $m['n'] >= 5;   // ein Duell (Spieltag) zählt ab 5 gewerteten Bundesliga-Kämpfen (vorgesehen: 5–7)
+        $days[] = ['liga' => $lg, 'date' => $m['date'], 'name' => $m['name'], 'ort' => $m['ort'], 'a' => $ts[0], 'b' => $ts[1], 'pa' => $m['p'][$ts[0]], 'pb' => $m['p'][$ts[1]], 'n' => $m['n'], 'ok' => $ok];
+        if (!$ok) continue;
+        foreach ([0, 1] as $i) { $me = $ts[$i]; $op = $ts[1 - $i]; $x = $m['p'][$me]; $y = $m['p'][$op];
+            if (!isset($tabs[$lg][$me])) $tabs[$lg][$me] = ['team' => $me, 'd' => 0, 'w' => 0, 'u' => 0, 'l' => 0, 'kp' => 0, 'kg' => 0, 'lp' => 0];
+            $t = &$tabs[$lg][$me]; $t['d']++; $t['kp'] += $x; $t['kg'] += $y;
+            $g = $x > $y ? 2 : ($x === $y ? 1 : 0);
+            if ($g === 2) $t['w']++; elseif ($g === 1) $t['u']++; else $t['l']++;
+            $t['lp'] += $g; $h2h[$lg][$me][$op] = ($h2h[$lg][$me][$op] ?? 0) + $g;
+            unset($t); } }
+    // Rangfolge laut Ligaordnung: Ligapunkte, Punkte aus Einzelkämpfen, direkter Vergleich, Punktedifferenz, Siege
+    foreach ($tabs as $lg => $T) { $T = array_values($T); $H = $h2h[$lg] ?? [];
+        usort($T, function ($p, $q) use ($H) { $hp = $H[$p['team']][$q['team']] ?? 0; $hq = $H[$q['team']][$p['team']] ?? 0;
+            return [$q['lp'], $q['kp'], $hq, $q['kp'] - $q['kg'], $q['w'], $p['team']] <=> [$p['lp'], $p['kp'], $hp, $p['kp'] - $p['kg'], $p['w'], $q['team']]; });
+        $tabs[$lg] = $T; }
+    usort($fl, function ($p, $q) { return [$q['ts'], $p['no']] <=> [$p['ts'], $q['no']]; });
+    out(['ok' => true, 'tables' => $tabs, 'days' => $days, 'fights' => $fl]);
 
 case 'r_hide':
     if (!hash_equals(SUP_PASS_SHA256, hash('sha256', (string)($in['pass'] ?? '')))) fail('Falsches WBU-Passwort', 403);

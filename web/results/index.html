@@ -168,9 +168,15 @@ async function load(){try{ALL=(await api('r_list',{})).list||[]}catch(e){ALL=[]}
 function split(f){const parts=String(f.title||'').split(' · ').map(s=>s.trim()).filter(Boolean),title=[],cls=[];
   for(let i=0;i<parts.length;i++){const p=parts[i];if(isTitle(p))title.push(tr(p));else if(/^(\d|bis |über )/.test(p)&&cls.length)cls[cls.length-1]+=' · '+tr(p).replace(/,/g,'.');else cls.push(tr(p))}
   return {title,cls}}
+// WBU Bundesliga: Name der Liga in 5 Sprachen
+const LIGA_T={N:['WBU 1st Bundesliga North','WBU 1. Bundesliga Nord','WBU 1.ª Bundesliga Norte','WBU 1re Bundesliga Nord','WBU 1-я Бундеслига Север'],S:['WBU 1st Bundesliga South','WBU 1. Bundesliga Süd','WBU 1.ª Bundesliga Sur','WBU 1re Bundesliga Sud','WBU 1-я Бундеслига Юг'],
+ KN:['WBU 1st Bundesliga Kids & Youth North','WBU 1. Bundesliga Kinder & Jugend Nord','WBU 1.ª Bundesliga Niños y Jóvenes Norte','WBU 1re Bundesliga Enfants & Jeunes Nord','WBU 1-я Бундеслига Дети и юниоры Север'],
+ KS:['WBU 1st Bundesliga Kids & Youth South','WBU 1. Bundesliga Kinder & Jugend Süd','WBU 1.ª Bundesliga Niños y Jóvenes Sur','WBU 1re Bundesliga Enfants & Jeunes Sud','WBU 1-я Бундеслига Дети и юниоры Юг']};
+const ligaN=k=>LIGA_T[k]?LIGA_T[k][{en:0,de:1,es:2,fr:3,ru:4}[L]]:'';
 function bout(f,multi){const s=split(f),w=f.w,draw=!w&&/DRAW/.test(f.k||'');
+  if(f.liga)s.cls=s.cls.filter(p=>!/Bundesliga|Бундеслига/.test(p)&&p!==(f.rbu+' – '+f.bbu));
   const corner=(c,name,info)=>`<div class="cor ${c} ${w&&w!==(c==='r'?'R':'B')?'lose':''}"><small>${t(c==='r'?'red':'blue')}</small><div class="n">${esc(name||'–')}</div>${info?`<div class="i">${esc(window.info(info))}</div>`:''}${w===(c==='r'?'R':'B')?`<span class="win">🏆 ${t('winner')}</span>`:''}</div>`;
-  return `<div class="bout">${s.title.length?`<div class="tt">🏆 ${esc(s.title.join(' · ').toUpperCase())}</div>`:''}
+  return `<div class="bout">${f.liga?`<div class="tt" style="background:#e2a500;color:#000;display:inline-block;padding:2px 10px;border-radius:6px">🏆 ${esc(ligaN(f.liga).toUpperCase())}${f.rbu&&f.bbu?' · '+esc(f.rbu)+' – '+esc(f.bbu):''}</div>`:''}${s.title.length?`<div class="tt">🏆 ${esc(s.title.join(' · ').toUpperCase())}</div>`:''}
    <div class="cls"><span class="no">#${f.no}${multi?' · '+t('ring')+' '+f.ring:''}</span>${esc(s.cls.join(' · '))}${f.rounds?` · ${f.rounds} ${t('rounds')}`:''}</div>
    <div class="row">${corner('r',f.red,f.ri)}
     <div class="mid"><div class="vs">VS</div><div class="dec ${STOP.includes(f.k)?'ko':''}">${f.k?esc(draw?t('draw')+' · '+dec(f.k):dec(f.k)):t('nores')}</div>${f.r?`<div class="rt">${t('rd')} ${f.r}${f.t?' · '+esc(f.t):''}</div>`:''}</div>
