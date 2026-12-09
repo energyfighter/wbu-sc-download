@@ -2057,7 +2057,7 @@ case 'u_del':      // Super-User: Benutzerkonto löschen
         foreach ($c as $e => $x) { if ($e === '__veranstalter__') continue;
             $rt = array_values((array)($x['rights'] ?? [])); if (($x['news'] ?? '') === 'ok') array_unshift($rt, 'news');
             $L[] = ['email' => $e, 'name' => (string)($x['trainer'] ?? ''), 'club' => (string)($x['club'] ?? ''), 'tel' => (string)($x['tel'] ?? ''), 'rolle' => (string)($x['rolle'] ?? 'club'),
-                    'created' => (int)($x['created'] ?? 0), 'rights' => $rt, 'newsReq' => ($x['news'] ?? '') === 'req', 'blocked' => !empty($x['blocked']), 'passed' => (object)($x['passed'] ?? []), 'main' => isMainSuper($e), 'lang' => (string)($x['lang'] ?? ''), 'kurs' => (object)array_map(function ($v) { return ['passed' => (int)($v['passed'] ?? 0), 'tries' => (int)($v['tries'] ?? 0), 'score' => $v['score'] ?? null]; }, array_filter((array)($x['aus'] ?? []), 'is_array')), 'apply' => (object)($x['apply'] ?? [])]; }
+                    'created' => (int)($x['created'] ?? 0), 'rights' => $rt, 'newsReq' => ($x['news'] ?? '') === 'req', 'blocked' => !empty($x['blocked']), 'passed' => (object)($x['passed'] ?? []), 'main' => isMainSuper($e), 'sup' => isSuper(array_merge($x, ['email' => $e])), 'lang' => (string)($x['lang'] ?? ''), 'kurs' => (object)array_map(function ($v) { return ['passed' => (int)($v['passed'] ?? 0), 'tries' => (int)($v['tries'] ?? 0), 'score' => $v['score'] ?? null]; }, array_filter((array)($x['aus'] ?? []), 'is_array')), 'apply' => (object)($x['apply'] ?? [])]; }
         usort($L, function ($p, $q) { return $q['created'] <=> $p['created']; });
         return $L;
     }, $a === 'u_set' || $a === 'u_del');
