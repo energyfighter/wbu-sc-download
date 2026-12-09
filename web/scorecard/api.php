@@ -675,8 +675,8 @@ function regMails($email, $in) {
 // ===================== WBU Ausbildung (Online-Lehrmaterial + Prüfung) =====================
 // Das Lehrmaterial und die Lösungen liegen NUR auf dem Server (daten/ausbildung/), nie im öffentlichen GitHub.
 const AUS_C = ['off' => ['right' => 'kampfrichter', 'files' => ['off', 'wbu_rules'], 'q' => 30, 'pass' => 25, 'min' => 45],
-               'boxen' => ['right' => 'trainer', 'files' => ['b_t1', 'b_t2', 'b_t3', 'wbu_rules'], 'q' => 60, 'pass' => 50, 'min' => 90],
-               'k1' => ['right' => 'trainer', 'files' => ['b_t1', 'b_t2', 'b_t3', 'k1_lehr', 'k1_regel', 'wbu_rules'], 'q' => 90, 'pass' => 75, 'min' => 120]];
+               'boxen' => ['right' => 'trainer_boxen', 'files' => ['b_t1', 'b_t2', 'b_t3', 'wbu_rules'], 'q' => 60, 'pass' => 50, 'min' => 90],
+               'k1' => ['right' => 'trainer_k1', 'files' => ['b_t1', 'b_t2', 'b_t3', 'k1_lehr', 'k1_regel', 'wbu_rules'], 'q' => 90, 'pass' => 75, 'min' => 120]];
 const AUS_LANGS = ['de', 'en', 'es', 'fr', 'ru'];
 const AUS_CHUNK = 22;      // Blöcke je Übersetzungs-Paket
 const AUS_WEEK = 604800;
@@ -890,6 +890,8 @@ function rightMail($email, $x, $g) {
     $lang = in_array($x['lang'] ?? '', ['de', 'en', 'es', 'fr', 'ru'], true) ? $x['lang'] : 'de';
     $N = ['news' => ['WBU News schreiben', 'Writing WBU News', 'Escribir WBU News', 'Rédiger les WBU News', 'Писать WBU News'],
           'trainer' => ['Trainerausbildung', 'Coach training', 'Formación de entrenadores', 'Formation d’entraîneur', 'Обучение тренеров'],
+          'trainer_boxen' => ['Trainerausbildung Diplom A Boxen', 'Coach training Diploma A Boxing', 'Formación de entrenadores Diploma A Boxeo', 'Formation d’entraîneur Diplôme A Boxe', 'Обучение тренеров Диплом А: бокс'],
+          'trainer_k1' => ['Trainerausbildung Diplom A K1 Kickboxing', 'Coach training Diploma A K1 Kickboxing', 'Formación de entrenadores Diploma A K1', 'Formation d’entraîneur Diplôme A K1', 'Обучение тренеров Диплом А: K1'],
           'kampfrichter' => ['Kampfrichter-Ausbildung', 'Officials training', 'Formación de oficiales', 'Formation des officiels', 'Обучение судей'],
           'veranstalter' => ['Veranstalter', 'Promoter', 'Promotor', 'Organisateur', 'Промоутер'],
           'supervisor' => ['Supervisor', 'Supervisor', 'Supervisor', 'Superviseur', 'Супервайзер'],
@@ -1293,6 +1295,19 @@ function scDocBlock($media, $data, $name) {
     return ['type' => 'text', 'text' => "Inhalt der Datei „" . $name . "“:\n" . mb_substr($txt, 0, 150000)];
 }
 
+// Einmalig: das alte gemeinsame Recht „trainer“ (galt für Boxen UND K1) in getrennte Rechte aufteilen –
+// nach Kursanmeldung bzw. Prüfung. Ohne Hinweis bleibt „trainer“ stehen (schaltet nichts mehr frei) und wird in der Benutzerliste zum Zuordnen angezeigt.
+if (file_exists(clubsFile()) && !file_exists(ausDir() . '/mig_trainer_rechte.done')) {
+    withClubs(function (&$c) { foreach ($c as $em => &$x) { if (!is_array($x)) continue;
+        $rt = (array)($x['rights'] ?? []); if (!in_array('trainer', $rt, true)) continue;
+        $S = []; foreach (['boxen' => 'trainer_boxen', 'k1' => 'trainer_k1'] as $k => $r) if (isset($x['apply'][$k]) || !empty($x['aus'][$k]['passed']) || !empty($x['aus'][$k]['tries'])) $S[] = $r;
+        if (!$S) continue;
+        $g = (int)($x['granted']['trainer'] ?? 0); $ps = (int)($x['passed']['trainer'] ?? 0);
+        foreach ($S as $r) { $rt[] = $r; if ($g) $x['granted'][$r] = $x['granted'][$r] ?? $g; }
+        foreach (['boxen' => 'trainer_boxen', 'k1' => 'trainer_k1'] as $k => $r) if (!empty($x['aus'][$k]['passed'])) $x['passed'][$r] = (int)$x['aus'][$k]['passed'];
+        unset($x['passed']['trainer']); $x['rights'] = array_values(array_unique(array_diff($rt, ['trainer']))); } unset($x); }, true);
+    @file_put_contents(ausDir() . '/mig_trainer_rechte.done', date('c'));
+}
 switch ($a) {
 
 case 'events':
@@ -2014,7 +2029,7 @@ case 'u_list':     // Super-User: alle registrierten Benutzer mit Rechten
 case 'u_set':      // Super-User: Rechte / Rolle / Sperre eines Benutzers ändern
 case 'u_del':      // Super-User: Benutzerkonto löschen
     $me = needLogin($in['tok'] ?? ''); if (!isSuper($me)) fail('Nur für die WBU', 403);
-    $RIGHTS = ['news', 'trainer', 'kampfrichter', 'veranstalter', 'supervisor', 'super'];
+    $RIGHTS = ['news', 'trainer', 'trainer_boxen', 'trainer_k1', 'kampfrichter', 'veranstalter', 'supervisor', 'super'];
     $mails = [];
     $r = withClubs(function (&$c) use ($a, $in, $RIGHTS, $me, &$mails) {
         if ($a === 'u_del') {
@@ -2042,7 +2057,7 @@ case 'u_del':      // Super-User: Benutzerkonto löschen
         foreach ($c as $e => $x) { if ($e === '__veranstalter__') continue;
             $rt = array_values((array)($x['rights'] ?? [])); if (($x['news'] ?? '') === 'ok') array_unshift($rt, 'news');
             $L[] = ['email' => $e, 'name' => (string)($x['trainer'] ?? ''), 'club' => (string)($x['club'] ?? ''), 'tel' => (string)($x['tel'] ?? ''), 'rolle' => (string)($x['rolle'] ?? 'club'),
-                    'created' => (int)($x['created'] ?? 0), 'rights' => $rt, 'newsReq' => ($x['news'] ?? '') === 'req', 'blocked' => !empty($x['blocked']), 'passed' => (object)($x['passed'] ?? []), 'main' => isMainSuper($e), 'lang' => (string)($x['lang'] ?? ''), 'apply' => (object)($x['apply'] ?? [])]; }
+                    'created' => (int)($x['created'] ?? 0), 'rights' => $rt, 'newsReq' => ($x['news'] ?? '') === 'req', 'blocked' => !empty($x['blocked']), 'passed' => (object)($x['passed'] ?? []), 'main' => isMainSuper($e), 'lang' => (string)($x['lang'] ?? ''), 'kurs' => (object)array_map(function ($v) { return ['passed' => (int)($v['passed'] ?? 0), 'tries' => (int)($v['tries'] ?? 0), 'score' => $v['score'] ?? null]; }, array_filter((array)($x['aus'] ?? []), 'is_array')), 'apply' => (object)($x['apply'] ?? [])]; }
         usort($L, function ($p, $q) { return $q['created'] <=> $p['created']; });
         return $L;
     }, $a === 'u_set' || $a === 'u_del');
