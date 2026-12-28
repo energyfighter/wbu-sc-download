@@ -1,8 +1,8 @@
 {
-  "version": 303,
+  "version": 304,
   "files": {
     "scorecard/.htaccess": "96b8fc7d3f450d3444632a9becc16bd657f52bc982dea84a4fedad96971fc47d",
-    "scorecard/api.php": "02a136257a29cf44a02a67e767ce51437930174c28e471ee7e70216e02a02b05",
+    "scorecard/api.php": "f312a69d72396fc8aa7a98da1a4ce3b3b5c01391bf8eff3b56cd99a047045f4e",
     "scorecard/icon-192.png": "0ea170ce544071f69d5b498a9c5d7e2d8d12974661aea422b140db7709795565",
     "scorecard/index.html": "f0990b2dac5702a9c843fd2c6990875c97bc5c31984f5f203f1d111c4f0037be",
     "scorecard/manifest.json": "438d2e367506560fbb6d9d50b69e794733c1d3336461e9db8fe50bab9aee17f8",
@@ -282,7 +282,7 @@
     "rankings/.htaccess": "96b8fc7d3f450d3444632a9becc16bd657f52bc982dea84a4fedad96971fc47d",
     "rankings/index.html": "ca5e5a21a3a61e4518fcee4542182e05f01a597ff8c9335614f1dba5f28a2858",
     "start/.htaccess": "96b8fc7d3f450d3444632a9becc16bd657f52bc982dea84a4fedad96971fc47d",
-    "start/index.html": "28fce70fb1f6b90f354edd22782780deff636f0bb1b416663a5f3dafb554ec43",
+    "start/index.html": "a130694aab25321377f9d79c376a1ac0fd44c00aa968c2fa6cbcb0d741bd4fcd",
     "start/img/againstracism.webp": "cf71be3e8d7780b07997b972c307c122a33a640363bc42573f180af007968331",
     "start/img/arena-handy.jpg": "28c4ab14e03d23859d8693582f07c5c18b3456991d1ee9095c9c99a46e30e739",
     "start/img/arena-pc.jpg": "8581bcdc212d0363347f1a0726cf11ab13da8d0e8be69c4e3eda6bc8844fc0fb",
