@@ -1,12 +1,12 @@
 {
-  "version": 297,
+  "version": 298,
   "files": {
     "scorecard/.htaccess": "96b8fc7d3f450d3444632a9becc16bd657f52bc982dea84a4fedad96971fc47d",
     "scorecard/api.php": "02a136257a29cf44a02a67e767ce51437930174c28e471ee7e70216e02a02b05",
     "scorecard/icon-192.png": "0ea170ce544071f69d5b498a9c5d7e2d8d12974661aea422b140db7709795565",
     "scorecard/index.html": "f0990b2dac5702a9c843fd2c6990875c97bc5c31984f5f203f1d111c4f0037be",
     "scorecard/manifest.json": "438d2e367506560fbb6d9d50b69e794733c1d3336461e9db8fe50bab9aee17f8",
-    "scorecard/update.php": "143710129c345fbcf0fbd2c34a7d97c27847cccd8ff8580e1686cd29b57810f8",
+    "scorecard/update.php": "e7daaa70be5c503f66b90a19837e5e5ae6a04472751c636134c86d361a1154de",
     "scorecard/fonts/wbu-b.ttf": "522e113fcc11d3cdd4feb7e5d0b5e5f7bac1ce6fe9b64d0e1d02bb82be238fc3",
     "scorecard/fonts/wbu-r.ttf": "589f938be75eec2400ee3d78f674c60f7589499508c4d119f2ee0f01ddf605c8",
     "veranstalter/.htaccess": "96b8fc7d3f450d3444632a9becc16bd657f52bc982dea84a4fedad96971fc47d",

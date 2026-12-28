@@ -65,19 +65,26 @@ $have = (int)($local['version'] ?? 0);
 if ($have >= (int)$m['version'] && !isset($_GET['force'])) exit("Aktuell (Version $have)\n");
 
 // 1. alles laden und prüfen, 2. erst dann ersetzen
+@set_time_limit(300);
 $new = []; $skipped = [];
 foreach ($m['files'] as $target => $sha) {
-    if (!in_array($target, $ALLOWED, true) && !preg_match('#^veranstalter/docs/[A-Za-z0-9._-]+\.(pdf|docx|jpg|png)$#', $target) && !preg_match('#^start/img/[A-Za-z0-9._-]+\.(jpg|png|webp)$#', $target)) { $skipped[] = $target; continue; }
+    if (!in_array($target, $ALLOWED, true) && !preg_match('#^veranstalter/docs/[A-Za-z0-9._-]+\.(pdf|docx|jpg|png)$#', $target) && !preg_match('#^start/img/[A-Za-z0-9._-]+\.(jpg|png|webp)$#', $target)
+        && !preg_match('#^boxograph/(index\.html|\.htaccess|[A-Za-z0-9_-]+\.(jpg|png|webp|mp4))$#', $target)) { $skipped[] = $target; continue; }
+    // Unveränderte Bilder und Filme nicht jedes Mal neu laden
+    if (preg_match('#\.(jpg|png|webp|mp4)$#', $target) && is_file("$WEBROOT/$target") && hash_equals($sha, (string)hash_file('sha256', "$WEBROOT/$target"))) continue;
+    // Abgebrochener Lauf: schon geladene Dateien weiterverwenden
+    if (is_file("$WEBROOT/$target.neu") && hash_equals($sha, (string)hash_file('sha256', "$WEBROOT/$target.neu"))) { $new[$target] = 1; continue; }
     $data = fetch($BASE . $target);
     if ($data === false) exit("Abbruch: $target konnte nicht geladen werden\n");
     if (!hash_equals($sha, hash('sha256', $data))) exit("Abbruch: Prüfsumme falsch bei $target\n");
-    $new[$target] = $data;
-}
-foreach ($new as $target => $data) {
     $path = $WEBROOT . '/' . $target;
     if (!is_dir(dirname($path))) @mkdir(dirname($path), 0755, true);
-    $tmp = $path . '.neu';
-    if (file_put_contents($tmp, $data) === false || !rename($tmp, $path)) exit("Abbruch: $target konnte nicht geschrieben werden\n");
+    if (file_put_contents($path . '.neu', $data) !== strlen($data)) exit("Abbruch: $target konnte nicht geschrieben werden\n");
+    $new[$target] = 1; unset($data);
+}
+foreach ($new as $target => $x) {
+    $path = $WEBROOT . '/' . $target;
+    if (!rename($path . '.neu', $path)) exit("Abbruch: $target konnte nicht geschrieben werden\n");
 }
 file_put_contents($localFile, json_encode(['version' => (int)$m['version'], 'at' => date('c')]));
 // Die geöffneten Seiten fragen diese Datei ab und zeigen dann „Neue Version – neu laden“
