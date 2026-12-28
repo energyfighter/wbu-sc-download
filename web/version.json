@@ -1,5 +1,5 @@
 {
-  "version": 302,
+  "version": 303,
   "files": {
     "scorecard/.htaccess": "96b8fc7d3f450d3444632a9becc16bd657f52bc982dea84a4fedad96971fc47d",
     "scorecard/api.php": "02a136257a29cf44a02a67e767ce51437930174c28e471ee7e70216e02a02b05",
@@ -373,7 +373,7 @@
     "boxograph/3_sy-89ada1e.webp": "4dd89f95a5e6ede2bc3273d4e3253c26571fb1a761864b805bdd8aee9a137abe",
     "boxograph/5_Ts-ac32b2d.webp": "cfa06d762c76b5df85255093773aabd1b0148139bc195b85ec24f94550925783",
     "boxograph/1_Sg-304ee8a.webp": "6e72f46058df62fb9c293ca2c65e5cf29ea82f65ad9d6766c6fc1259cad9f17a",
-    "boxograph/index.html": "6d62c61dbee3588337c3ecd6eeea09e4b14e7bdffdfd519e7b5e3714c5e8ae8d",
+    "boxograph/index.html": "cd62af3495cd6a5fe1aa53acf6ab9ac20323c169d476c8930397126b7e78df28",
     "boxograph/2_lb-a983318.webp": "be4606edf9f9f5f1007ebdfe99ab796a7d1310b786d9925d081c4e83b700ab2f",
     "boxograph/film-round5-34625a1.mp4": "1c0c5e0bcb8a1b098eefdf9461fd24106172060aa8a617e15027d23fdd88a7d9",
     "boxograph/3_ks-6f63ced.webp": "05995327ae005d98a7800560d981601d73795c7e756671346fcde1f9aa0e1fff",
