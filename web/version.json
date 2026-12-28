@@ -1,8 +1,8 @@
 {
-  "version": 304,
+  "version": 305,
   "files": {
     "scorecard/.htaccess": "96b8fc7d3f450d3444632a9becc16bd657f52bc982dea84a4fedad96971fc47d",
-    "scorecard/api.php": "f312a69d72396fc8aa7a98da1a4ce3b3b5c01391bf8eff3b56cd99a047045f4e",
+    "scorecard/api.php": "d62da526d5590ff1b1baf4f4b80cf0a872f9cbd8d28c22ee5e7173c5f47df2a3",
     "scorecard/icon-192.png": "0ea170ce544071f69d5b498a9c5d7e2d8d12974661aea422b140db7709795565",
     "scorecard/index.html": "f0990b2dac5702a9c843fd2c6990875c97bc5c31984f5f203f1d111c4f0037be",
     "scorecard/manifest.json": "438d2e367506560fbb6d9d50b69e794733c1d3336461e9db8fe50bab9aee17f8",
@@ -373,7 +373,7 @@
     "boxograph/3_sy-89ada1e.webp": "4dd89f95a5e6ede2bc3273d4e3253c26571fb1a761864b805bdd8aee9a137abe",
     "boxograph/5_Ts-ac32b2d.webp": "cfa06d762c76b5df85255093773aabd1b0148139bc195b85ec24f94550925783",
     "boxograph/1_Sg-304ee8a.webp": "6e72f46058df62fb9c293ca2c65e5cf29ea82f65ad9d6766c6fc1259cad9f17a",
-    "boxograph/index.html": "cd62af3495cd6a5fe1aa53acf6ab9ac20323c169d476c8930397126b7e78df28",
+    "boxograph/index.html": "20b5e1bfc9e529c3d6bda314689fffc3362254e48b8248b16282ef33332295ad",
     "boxograph/2_lb-a983318.webp": "be4606edf9f9f5f1007ebdfe99ab796a7d1310b786d9925d081c4e83b700ab2f",
     "boxograph/film-round5-34625a1.mp4": "1c0c5e0bcb8a1b098eefdf9461fd24106172060aa8a617e15027d23fdd88a7d9",
     "boxograph/3_ks-6f63ced.webp": "05995327ae005d98a7800560d981601d73795c7e756671346fcde1f9aa0e1fff",
