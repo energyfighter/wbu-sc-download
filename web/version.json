@@ -1,5 +1,5 @@
 {
-  "version": 299,
+  "version": 300,
   "files": {
     "scorecard/.htaccess": "96b8fc7d3f450d3444632a9becc16bd657f52bc982dea84a4fedad96971fc47d",
     "scorecard/api.php": "02a136257a29cf44a02a67e767ce51437930174c28e471ee7e70216e02a02b05",
@@ -464,7 +464,7 @@
     "boxograph/film-round4-c63adc4.mp4": "13309a9441709fe526b2f8432307d67b3b2edb3edf1863f0e99208dd858c5f3c",
     "boxograph/film-round5-34625a1.mp4": "1c0c5e0bcb8a1b098eefdf9461fd24106172060aa8a617e15027d23fdd88a7d9",
     "boxograph/hero-7b5ff74.webp": "0f97b408d3305b822c4ddfcf08c80cb06fb4092cf54d0093b53414f235fa0f77",
-    "boxograph/index.html": "78e913a736ce01b40884636bfb8ad07f413a80b58c298fe950a55a0646c5020a",
+    "boxograph/index.html": "64240a18551479de9b01f40021223fa66a5cc1b0a96381c52aaa639b3f0b9463",
     "boxograph/kopf-a7a0f80.webp": "8275c3294affa49254a6771e01299508b3d8e8333f14b51d9e32b9eae4749dd3",
     "boxograph/krone-f503b7e.webp": "43e80a0f78e07b404c98b3d7945ddb9e496d2ac96614a22d4d849b0c886db0c4",
     "boxograph/links-b69b521.webp": "acd55e66f6d3b03a9da53b2a1467e87f56d1f81c806f5fed71e36f4948798043",
