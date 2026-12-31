@@ -1336,6 +1336,28 @@ function fbImport($n) {
 }
 
 
+// ---- Einmalig (31.12.2026): Neujahrsgruß des Präsidenten als WBU-News-Bericht (Webseite, dann wie immer Facebook/Instagram) ----
+function newsNeujahr2027() {
+    global $DIR; $bild = dirname(__DIR__) . '/start/img/news-2026-12-31-neujahr.jpg'; if (!is_file($bild)) return;
+    $h = @fopen("$DIR/news_neujahr2027.done", 'x'); if (!$h) return;   // legt die Marke an – läuft dadurch garantiert nur ein einziges Mal
+    ignore_user_abort(true); @set_time_limit(180);
+    $p = ['id' => bin2hex(random_bytes(6)), 'ts' => time(), 'd' => date('Y-m-d'), 'em' => '', 'by' => 'Torsten Knille', 'img' => [1], 'fb' => '',
+        't' => 'Happy New Year from the World Boxing Union', 'x' => '', 'upd' => time(), 'tr' => [
+            'de' => ['t' => 'Ein frohes neues Jahr wünscht die World Boxing Union', 'x' => ''],
+            'es' => ['t' => 'La World Boxing Union les desea un feliz Año Nuevo', 'x' => ''],
+            'fr' => ['t' => 'La World Boxing Union vous souhaite une bonne année', 'x' => ''],
+            'ru' => ['t' => 'World Boxing Union поздравляет с Новым годом', 'x' => '']]];
+    if (!copy($bild, newsDir() . "/{$p['id']}-0.jpg")) { fwrite($h, 'Bild fehlt'); fclose($h); return; }
+    withNews(function (&$n) use ($p) { $n[] = $p; }, true);
+    $log = date('c') . ' ' . $p['id'];
+    foreach (['fb' => 'fbPublish', 'ig' => 'igPublish'] as $k => $f) {
+        if ($k === 'ig' && empty($p['fb'])) break;
+        $r = $f($p); $log .= "\n$k: " . ($r['id'] ?? ($r['err'] ?? ''));
+        if (!empty($r['id'])) { $p[$k] = $r['id']; withNews(function (&$n) use ($p, $k) { foreach ($n as &$q) if ($q['id'] === $p['id']) $q[$k] = $p[$k]; }, true); }
+    }
+    fwrite($h, $log); fclose($h);
+}
+
 // ---- Einmalig (20.11.2026): YouTube-Livestream für die Galas in Dillingen am 20. und 21.11. eintragen ----
 function migYtDillingen() {
     global $DIR; $mark = "$DIR/mig_yt_dillingen.done"; if (file_exists($mark)) return;
@@ -1617,6 +1639,7 @@ case 't_foto':     // mit Login: Foto eines Sportlers
 
 case 'cron':   // vom Cronjob (über update.php): nach Anmeldeschluss Zahlungserinnerung mit Nachfrist verschicken
     if (!is_array($CFG) || empty($CFG['update_key']) || !hash_equals($CFG['update_key'], (string)($_GET['key'] ?? ''))) fail('Nicht berechtigt', 403);
+    newsNeujahr2027();
     $sent = 0;
     // Anmeldungen 12 Stunden nach dem ersten Sportler automatisch abschließen: E-Mail mit Zahlungsdaten + Rechnung (PDF)
     foreach (glob("$DIR/tu_*.json") as $f) {
